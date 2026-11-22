@@ -32,10 +32,6 @@
   Cache-Control: public, max-age=604800
 /photos/personwalking.mp4
   Cache-Control: public, max-age=604800
-/photos/portrait.jpg
-  Cache-Control: public, max-age=604800
-/photos/portrait.person.png
-  Cache-Control: public, max-age=604800
 /photos/redumbrella.jpg
   Cache-Control: public, max-age=604800
 /photos/waves.mp4

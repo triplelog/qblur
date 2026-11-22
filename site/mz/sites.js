@@ -58,7 +58,7 @@ export const SITES = [
             { id: 'docs', name: 'Get started', path: 'docs.html', what: 'install from npm or a CDN, draw, the live view, every option, Markdown and the CAS' },
             { id: 'markdown', name: 'Markdown', path: 'markdown.html', what: 'Markdown with math, {{…}} worked out, definitions remembered' },
             { id: 'cas', name: 'CAS', path: 'cas.html', what: 'simplify, solve and differentiate, the steps drawn as math' },
-            { id: 'print', name: 'Print', path: 'print.html', what: 'quizzes, tests and worksheets to print or save as PDF, with answer keys and step-by-step solutions' },
+            { id: 'print', name: 'Printables', path: 'print.html', what: 'quizzes, tests and worksheets to print or save as PDF, with answer keys and step-by-step solutions' },
         ],
     },
     {
@@ -95,7 +95,7 @@ export const SITES = [
             { id: 'editor', name: 'Editor', path: 'editor.html', what: 'filters on your picture: choose and chain them, tune their knobs on a large preview, select and draw on the picture, download or share a link' },
             { id: 'filters', name: 'Filters', path: 'filters.html', what: 'write a filter as maths, with knobs and notes and a live preview; save it in your browser or share it as a link' },
             { id: 'avatar', name: 'Profile picture', path: 'avatar/', what: 'a profile picture from any photo: centered on you, in a style, the background blurred, replaced or removed (a cut-out sticker)' },
-            { id: 'splash', name: 'Color splash', path: 'splash/', what: 'click a color to keep it; the rest of the photo turns gray' },
+            // Color splash (splash/) is on hold: its code stays in qblur/demo/splash/, unbuilt and unlinked
             { id: 'move', name: 'Make it move', path: 'move/', what: 'a photo with a wave, a ripple, a slow zoom or a glitch, saved as a GIF or a video' },
             { id: 'text', name: 'Fancy text', path: 'text/', what: 'words as a picture: gold, chrome, fire, a photo inside the letters, or any formula for the letters and their border' },
             { id: 'guide', name: 'Guide', path: 'guide.html', what: 'how filters are written' },

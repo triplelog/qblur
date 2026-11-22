@@ -50,12 +50,12 @@
 <p>qblur is the library behind <a href="https://qblur.com/editor.html">the editor</a>: image filters written as math, compiled to WebGL shaders, with the same pixels from plain JavaScript where there is no GPU. Put it on any page with one <code>&lt;script&gt;</code> from a CDN — no build step, no server, nothing uploaded: the pictures stay in the visitor's browser.</p>
 <h2 id="what-you-can-do-with-it">What you can do with it</h2>
 <ul><li><strong>Filters on your pictures, live.</strong> Any <code>&lt;img&gt;</code>, <code>&lt;canvas&gt;</code>, <code>&lt;video&gt;</code> or webcam — sepia, blur, comic, tilt-shift, a color splash, or one of your own in a line of math: <code>1 - rgb</code>, <code>if gray &gt; 0.5 then (1, 0, 0) else rgb</code>, <code>mix(rgb, gaussian(4), y)</code>.</li><li><strong>Knobs.</strong> A filter declares its parameters (<code>strength</code>, <code>tint</code>, …) with ranges; your sliders set them and the picture redraws at once, without recompiling.</li><li><strong>79 ready-made filters</strong> in <code>LIBRARY</code>, in seven groups (color and tone, blur and edges, shape and motion, text, brushes, other pictures, chains) — use them as they are, chain them, or read their math.</li><li><strong>Chains.</strong> Filters run one after another, each with its own settings and opacity; a chain is a filter too, so published chains nest and keep their authors' names.</li><li><strong>Animation.</strong> <code>t</code> counts frames: <code>pixel(px + 8 sin(py / 10 + t / 5), py)</code> is a wave. On a video, the filter runs on every frame.</li><li><strong>Several pictures.</strong> Masks, overlays, a second photo to blend in, a background for a green screen — each placed (cover, fit, tile, zoomed, turned) and set by name.</li><li><strong>Text and shapes</strong> drawn into the picture and colored, shadowed, frosted or animated by the math.</li><li><strong>Share a filter as a link</strong> or a small JSON document; reading one is safe — a filter is only math: it can read the picture and write colors, nothing else.</li><li><strong>Save the result</strong> as PNG (in Node too), JPEG, WebP or an animated GIF.</li><li><strong>GPU or CPU, the same pixels.</strong> WebGL when it is there (fast: the shaders are compiled once), plain JavaScript when it isn't — old browsers, locked-down machines, <strong>Node</strong> (thumbnails on a server, tests).</li></ul>
-<p>Some things people build with it: filters on upload in a photo or social app; effects on a <code>&lt;video&gt;</code> or a webcam stream; a product page that recolors an item as the customer picks; generative art and animated backgrounds; previews in a CMS; high-contrast or color-blindness views for accessibility; a lesson on how pictures are just numbers. The <a href="https://qblur.com/avatar/">small apps</a> on qblur.com — profile picture, color splash, make it move, fancy text — are each a page of this library and a few controls.</p>
+<p>Some things people build with it: filters on upload in a photo or social app; effects on a <code>&lt;video&gt;</code> or a webcam stream; a product page that recolors an item as the customer picks; generative art and animated backgrounds; previews in a CMS; high-contrast or color-blindness views for accessibility; a lesson on how pictures are just numbers. The <a href="https://qblur.com/avatar/">small apps</a> on qblur.com — profile picture, make it move, fancy text — are each a page of this library and a few controls.</p>
 <h2 id="start-here">Start here</h2>
 <h3 id="one-line-applyfilter">One line: applyFilter</h3>
 <pre><code>&lt;img id="photo" src="photo.jpg" alt="" hidden&gt;
 &lt;canvas id="out"&gt;&lt;/canvas&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.global.min.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.global.min.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const img = document.getElementById('photo');
   img.decode().then(() =&gt; QBlur.applyFilter(img, 'Sepia', { canvas: document.getElementById('out') }));
@@ -68,12 +68,12 @@ const frame = await applyFilter(video, 'pixel(px + 8 sin(py / 10 + t / 5), py)',
 <p>It uses the GPU when WebGL is there and the CPU when it isn't (<code>engine: 'gpu' | 'cpu'</code> to choose), keeps one hidden WebGL canvas for every call, and compiles a filter once for all the calls that use it. For a picture that redraws many times a second as a knob moves, a runner of your own (below) skips the copy.</p>
 <h3 id="as-an-html-element">As an HTML element</h3>
 <pre><code>&lt;qblur-image id="out" src="photo.jpg" filter="Vignette" params='{"strength": 2.5}' alt="A street of colored houses"&gt;&lt;/qblur-image&gt;
-&lt;script type="module" src="https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur-element.js"&gt;&lt;/script&gt;</code></pre>
+&lt;script type="module" src="https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur-element.js"&gt;&lt;/script&gt;</code></pre>
 <p><code>&lt;qblur-image&gt;</code> draws its picture with the filter on it, and again whenever an attribute changes: <code>src</code>, <code>filter</code> (any form <code>applyFilter</code> takes), <code>params</code> (JSON, or set the <code>params</code> property to an object: whichever was set last counts), <code>t</code>, <code>animate</code> (present: <code>t</code> counts up, 30 a second, while the element is in view), <code>engine</code>, <code>alt</code> and <code>crossorigin</code> (as on <code>&lt;img&gt;</code>: a picture from another site must allow CORS). It fires <code>load</code> after each drawing and <code>error</code> (the Error in <code>event.detail</code>) when the picture or the filter fails; <code>element.canvas</code> is the drawing, for <a href="#saving-the-result">saving</a>. From npm: <code>import '@mathzetta/qblur/element'</code>.</p>
 <h3 id="one-script-tag-a-runner-of-your-own">One script tag, a runner of your own</h3>
 <pre><code>&lt;img id="photo" src="photo.jpg" alt=""&gt;
 &lt;canvas id="out"&gt;&lt;/canvas&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.global.min.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.global.min.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const img = document.getElementById('photo'), canvas = document.getElementById('out');
   img.decode().then(() =&gt; {
@@ -89,7 +89,7 @@ const frame = await applyFilter(video, 'pixel(px + 8 sin(py / 10 + t / 5), py)',
 <pre><code>&lt;canvas id="out"&gt;&lt;/canvas&gt;
 &lt;label&gt;Vignette &lt;input id="strength" type="range" min="0" max="4" step="0.01" value="1.6"&gt;&lt;/label&gt;
 &lt;script type="module"&gt;
-  import { compileFilter, createRunner, LIBRARY } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.js';
+  import { compileFilter, createRunner, LIBRARY } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.js';
 
   const img = new Image();
   img.src = 'photo.jpg';
@@ -138,7 +138,7 @@ import '@mathzetta/qblur/element';                                   // defines 
 } }
 &lt;/script&gt;
 &lt;script type="module"&gt;
-  import { compileFilter, createRunner } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.external.js';
+  import { compileFilter, createRunner } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.external.js';
   const img = new Image();
   img.src = 'photo.jpg';
   await img.decode();
@@ -148,8 +148,8 @@ import '@mathzetta/qblur/element';                                   // defines 
   const { runner } = createRunner(compileFilter('(gray, gray, gray)'), { gl: canvas.getContext('webgl') });
   runner.setImage(img).draw({ canvas });
 &lt;/script&gt;</code></pre>
-<p>With classic scripts: <code>&lt;script src="…/mathzetta@1/build/mathzetta.glsl.min.js"&gt;</code> (the GLSL flavor, which is what filters use) and then <code>…/@mathzetta/qblur@0.2/dist/qblur.external.global.min.js</code>.</p>
-<p>Pin a version (<code>@0.2</code> follows fixes, <code>@0.2.0</code> never changes) and, for a fixed version, add an <code>integrity</code> hash so the browser checks the file. jsDelivr shows each file's hash on its package page, or make it yourself: <code>curl -s https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2.0/dist/qblur.js | openssl dgst -sha384 -binary | openssl base64 -A</code> gives the part after <code>sha384-</code>.</p>
+<p>With classic scripts: <code>&lt;script src="…/mathzetta@1/build/mathzetta.glsl.min.js"&gt;</code> (the GLSL flavor, which is what filters use) and then <code>…/@mathzetta/qblur@0.3/dist/qblur.external.global.min.js</code>.</p>
+<p>Pin a version (<code>@0.3</code> follows fixes, <code>@0.3.0</code> never changes) and, for a fixed version, add an <code>integrity</code> hash so the browser checks the file. jsDelivr shows each file's hash on its package page, or make it yourself: <code>curl -s https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3.0/dist/qblur.js | openssl dgst -sha384 -binary | openssl base64 -A</code> gives the part after <code>sha384-</code>.</p>
 <h2 id="filters">Filters</h2>
 <p>A filter is math run on every pixel. The <a href="guide.html">guide</a> is the full language — what an expression can use, animation, neighboring pixels, geometry, several pictures, color spaces, text and brushes. In short: <code>r g b a</code> (or <code>rgb</code>) is the pixel, <code>x y</code> its position from 0 to 1, <code>px py</code> in pixels, <code>w h</code> the picture's size, <code>t</code> the frame, <code>gray</code> its brightness, <code>source</code> the original picture, and <code>pixel(px, py)</code> reads another pixel. The result is a color <code>(r, g, b)</code> or a number (gray).</p>
 <p>What you pass to <code>compileFilter</code>:</p>
@@ -237,7 +237,7 @@ await sharp(Buffer.from(out.data), { raw: { width: out.width, height: out.height
 <pre><code>&lt;canvas id="out"&gt;&lt;/canvas&gt;
 &lt;form id="knobs"&gt;&lt;/form&gt;
 &lt;script type="module"&gt;
-  import { compileFilter, createRunner, normalizeFilter, filterParams } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.js';
+  import { compileFilter, createRunner, normalizeFilter, filterParams } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.js';
 
   const def = {
     name: 'Duotone',
@@ -273,7 +273,7 @@ await sharp(Buffer.from(out.data), { raw: { width: out.width, height: out.height
 <p><code>t</code> is whatever you pass to <code>draw</code>. Count frames for an animation:</p>
 <pre><code>&lt;canvas id="out"&gt;&lt;/canvas&gt;
 &lt;script type="module"&gt;
-  import { compileFilter, createRunner } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.js';
+  import { compileFilter, createRunner } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.js';
   const img = new Image();
   img.src = 'photo.jpg';
   await img.decode();
@@ -289,7 +289,7 @@ await sharp(Buffer.from(out.data), { raw: { width: out.width, height: out.height
 <pre><code>&lt;video id="clip" src="clip.mp4" muted loop playsinline autoplay hidden&gt;&lt;/video&gt;
 &lt;canvas id="out"&gt;&lt;/canvas&gt;
 &lt;script type="module"&gt;
-  import { compileFilter, createRunner } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.js';
+  import { compileFilter, createRunner } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.js';
   const video = document.getElementById('clip'), canvas = document.getElementById('out');
   await new Promise((r) =&gt; { video.onloadeddata = r; if (video.readyState &gt;= 2) r(); });
   canvas.width = video.videoWidth;
@@ -307,7 +307,7 @@ await sharp(Buffer.from(out.data), { raw: { width: out.width, height: out.height
 <p>A filter names the pictures it reads in <code>images</code>; the math uses them by name — <code>mask</code> is its color at this pixel, <code>luma(mask)</code> its brightness, <code>alpha(mask)</code> its transparency — and you give them with <code>setImage(name, picture)</code>. A picture not given is white.</p>
 <pre><code>&lt;canvas id="out"&gt;&lt;/canvas&gt;
 &lt;script type="module"&gt;
-  import { compileFilter, createRunner, LIBRARY } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.js';
+  import { compileFilter, createRunner, LIBRARY } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.js';
   const img = new Image();
   img.src = 'photo.jpg';
   await img.decode();
@@ -331,7 +331,7 @@ await sharp(Buffer.from(out.data), { raw: { width: out.width, height: out.height
 <p>A filter's <code>graphics</code> are drawn into pictures of the frame's size, which the math reads like any other picture. <code>renderGraphics</code> draws them (loading web fonts first); positions and sizes are fractions of the frame, so they are crisp at any size.</p>
 <pre><code>&lt;canvas id="out"&gt;&lt;/canvas&gt;
 &lt;script type="module"&gt;
-  import { compileFilter, createRunner, renderGraphics } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.2/dist/qblur.js';
+  import { compileFilter, createRunner, renderGraphics } from 'https://cdn.jsdelivr.net/npm/@mathzetta/qblur@0.3/dist/qblur.js';
   const img = new Image();
   img.src = 'photo.jpg';
   await img.decode();
