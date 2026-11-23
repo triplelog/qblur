@@ -31,7 +31,7 @@
  * headLinksHtml(siteId, mzBase) the stylesheets it needs.
  */
 
-import { SITES, site, showcase, pageHref, MATHZETTA_URL, MATHZETTA_TAGLINE, SOURCE_URL } from './sites.js';
+import { SITES, site, showcase, pageHref, menuPages, MATHZETTA_URL, MATHZETTA_TAGLINE, SOURCE_URL } from './sites.js';
 
 // the sites the family menu and the footers link: not a separate project, not one that isn't public yet
 const listed = () => SITES.filter((s) => !s.external && !s.unlisted);
@@ -48,7 +48,7 @@ export function headerHtml({ site: siteId = 'math', page: pageId = null, base = 
     const href = (p) => pageHref(base === null ? s.url : base, p);
     const brand = `<a class="mz-brand" href="${esc(home ?? (base === null ? s.url : base))}">${esc(title ?? s.name)}${subtitle ? `<small>${esc(subtitle)}</small>` : ''}</a>`;
     const pages = nav && s.pages.length > 1
-        ? `<nav class="mz-nav" aria-label="${esc(s.name)} pages">${s.pages.filter((p) => p.path !== '').map((p) => `<a href="${esc(href(p))}"${p.id === pageId ? ' aria-current="page"' : ''}>${esc(p.name)}</a>`).join('')}</nav>`
+        ? `<nav class="mz-nav" aria-label="${esc(s.name)} pages">${menuPages(s).map((p) => `<a href="${esc(href(p))}"${p.id === pageId ? ' aria-current="page"' : ''}>${esc(p.name)}</a>`).join('')}</nav>`
         : '';
     const family = `<details class="mz-family"><summary>${s.id === 'math' ? 'All the sites' : 'More from MathZetta'} <span aria-hidden="true">▾</span></summary>${familyMenuHtml(s.id)}</details>`;
     return `<header class="mz-top${compact ? ' mz-compact' : ''}" role="banner">${brand}${pages}${family}</header>`;
@@ -59,7 +59,7 @@ export function footerHtml({ site: siteId = 'math' } = {}) {
     const s = site(siteId) || site('math');
     const made = s.id === 'math'
         ? `<p><a class="mz-brand" href="${esc(MATHZETTA_URL)}">MathZetta</a> — ${esc(MATHZETTA_TAGLINE)} <a href="${esc(SOURCE_URL)}">Source</a>.</p>`
-        : `<p>Made with <a href="${esc(MATHZETTA_URL)}">MathZetta</a> — ${esc(MATHZETTA_TAGLINE.replace(/\.$/, ''))}. The math you type here is read by it.</p>`;
+        : `<p>Made with <a href="${esc(MATHZETTA_URL)}">MathZetta</a> — ${esc(MATHZETTA_TAGLINE.replace(/\.$/, ''))}.</p>`;
     const links = listed().map((x) => `<a href="${esc(x.url)}"${x.id === s.id ? ' aria-current="true"' : ''}>${esc(x.name)}</a>`).join('');
     return `<footer class="mz-foot" role="contentinfo">${made}<nav aria-label="MathZetta sites">${links}</nav></footer>`;
 }
@@ -77,7 +77,7 @@ export function showcaseHtml() {
 export function indexHtml(siteId, { title = null, description = null, head = '', main = null } = {}) {
     const s = site(siteId);
     if (!s) throw new Error(`no site ${siteId}`);
-    const cards = s.pages.filter((p) => p.path !== '').map((p) => `<li><a class="mz-card" href="${esc(pageHref('', p))}"><strong>${esc(p.name)}</strong><span class="mz-what">${esc(p.what)}</span></a></li>`).join('');
+    const cards = menuPages(s).map((p) => `<li><a class="mz-card" href="${esc(pageHref('', p))}"><strong>${esc(p.name)}</strong><span class="mz-what">${esc(p.what)}</span></a></li>`).join('');
     const frame = frameHtml({ site: siteId, page: 'home', base: './' }, main ? main(cards) : `<h1>${esc(s.name)}</h1>
 <p class="lead">${esc(s.tagline)}</p>
 <ul class="mz-showcase">${cards}</ul>`);
@@ -125,7 +125,7 @@ function frameFootHtml(s, home, where) {
   </footer>`;
     }
     return `<footer class="ss-cell ss-p4 ss-frame-foot ${where}" role="contentinfo">
-    <p>Made with <a href="${esc(MATHZETTA_URL)}">MathZetta</a> — ${esc(MATHZETTA_TAGLINE.replace(/\.$/, ''))}. The math you type here is read by it.</p>
+    <p>Made with <a href="${esc(MATHZETTA_URL)}">MathZetta</a> — ${esc(MATHZETTA_TAGLINE.replace(/\.$/, ''))}.</p>
     <p class="ss-family">${family}</p>
     <p class="ss-family"><a href="${esc(home)}privacy.html">Privacy</a><a href="${esc(home)}terms.html">Terms</a></p>
   </footer>`;
@@ -135,9 +135,10 @@ function frameFootHtml(s, home, where) {
 export function sidebarHtml({ site: siteId = 'math', page: pageId = null, base = null } = {}) {
     const s = site(siteId) || site('math');
     const home = base === null ? s.url : base;
-    const current = (id) => (id === pageId ? ' aria-current="page"' : '');
+    const here = s.pages.find((p) => p.id === pageId)?.under ?? pageId;   // a page under another marks that one
+    const current = (id) => (id === here ? ' aria-current="page"' : '');
     const nav = [`<a href="${esc(home)}"${current('home')}>Home</a>`,
-        ...s.pages.filter((p) => p.path !== '').map((p) => `<a href="${esc(pageHref(home, p))}"${current(p.id)} title="${esc(p.what)}">${esc(p.name)}</a>`)].join('');
+        ...menuPages(s).map((p) => `<a href="${esc(pageHref(home, p))}"${current(p.id)} title="${esc(p.what)}">${esc(p.name)}</a>`)].join('');
     // a site with a logo (the registry's `logo`, a file beside this one) shows it; the others their name. In a page the
     // address is worked out from this file's (so it holds on the site, inside a table server and on localhost); a build
     // script writes the site's copy of this folder, mz/
@@ -154,6 +155,14 @@ export function phoneFootHtml({ site: siteId = 'math', base = null } = {}) {
     const s = site(siteId) || site('math');
     return frameFootHtml(s, base === null ? s.url : base, 'ss-phone-only');
 }
+
+/**
+ * For the <head> of a page that mounts the Shioh frame with mountChrome: hides the page until the frame
+ * is built and its stylesheets have loaded (html.ss-ready), so the bare page never flashes. If the script
+ * never gets there, the page shows anyway after 2.5 s; without scripts at once (the <noscript>).
+ * Not for a page whose frame is already in its HTML (frameHtml): nothing would mark it ready.
+ */
+export const FOUC_GUARD = '<style>html:not(.ss-ready) body{visibility:hidden;animation:ss-show 0s 2.5s forwards}@keyframes ss-show{to{visibility:visible}}</style>\n<noscript><style>html body{visibility:visible;animation:none}</style></noscript>';
 
 /** The stylesheets a page of the site needs, for a build script: mzBase is where mz/ is from the page. */
 export function headLinksHtml(siteId, mzBase = 'mz/') {
@@ -185,9 +194,15 @@ function mountShioh(options) {
     const { site: siteId, page: pageId = null } = options;
     // the fonts, the two stylesheets and shioh.js (beside this file), unless the page links them already
     const have = (re) => [...document.querySelectorAll('link[rel="stylesheet"]')].some((l) => re.test(l.href));
-    if (!have(/fonts\.googleapis\.com/)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: FONTS }));
+    const loading = [];   // the stylesheets added here: the page stays hidden (ss-ready, below) until they arrive
+    const addCss = (href, wait) => {
+        const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+        if (wait) loading.push(new Promise((done) => { link.onload = link.onerror = done; }));
+        document.head.append(link);
+    };
+    if (!have(/fonts\.googleapis\.com/)) addCss(FONTS, false);
     for (const f of SHIOH_CSS) {
-        if (!have(new RegExp(`(^|/)${f.replace('.', '\\.')}$`))) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL(`./${f}`, import.meta.url).href }));
+        if (!have(new RegExp(`(^|/)${f.replace('.', '\\.')}$`))) addCss(new URL(`./${f}`, import.meta.url).href, true);
     }
     if (![...document.scripts].some((x) => /(^|\/)shioh\.js$/.test(x.src))) document.head.append(Object.assign(document.createElement('script'), { src: new URL('./shioh.js', import.meta.url).href }));
     // Shioh cells are light pastels: the page's own UI keeps the light palette, whatever the system's;
@@ -230,6 +245,9 @@ function mountShioh(options) {
     for (const el of main.querySelectorAll('pre:not([aria-hidden="true"]), .scroll')) if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
     const aside = shell.querySelector('.ss-sidebar');
     menu(aside.querySelector('.ss-navcell'));
+    // the frame is in place: show the page (its head hides it until then: FOUC_GUARD)
+    const ready = () => document.documentElement.classList.add('ss-ready');
+    if (loading.length) Promise.all(loading).then(ready); else ready();
     return { header: aside, footer: aside.querySelector('footer') };
 }
 

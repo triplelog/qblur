@@ -10,16 +10,18 @@
  *
  * A site: { id, name, url, tagline, placeholder?, unlisted?, external?, pages: [ { id, name, path, what, uses? } ] }.
  *   path      relative to the site's url ('' is the site's home), or a full address for a page served
- *             elsewhere (tabdn's hosted tables, on the data server): pageHref()
+ *             elsewhere (none now; tabdn's hosted tables are listed on tabdn.com's tables.html): pageHref()
  *   what      what a visitor can do there (the site's own index and the headers use it)
  *   uses      how it uses MathZetta — the pages with one appear on MathZetta's home as examples
+ *   under     the id of the page it is reached from: left out of the site's menus (the sidebar marks
+ *             that page instead), still in the sitemap and MathZetta's examples
  *   unlisted  not public yet: its own pages mount the chrome as usual, but the family menu, the
  *             footers and MathZetta's home leave it out until the flag goes
  *   external  built on MathZetta but a separate project: shown among the examples on MathZetta's
  *             home, not in the family menu or the footers (it doesn't use this chrome)
  */
 
-import { MATHZETTA_URL, SITE_URLS, EXTERNAL_URLS, DATA_URL } from './urls.js';
+import { MATHZETTA_URL, SITE_URLS, EXTERNAL_URLS } from './urls.js';
 export { MATHZETTA_URL, SITE_URLS };
 export const MATHZETTA_TAGLINE = 'Parse math in any notation and convert it to LaTeX, code, speech, and more.';
 export const SOURCE_URL = 'https://github.com/triplelog/mathzetta';
@@ -72,15 +74,16 @@ export const SITES = [
             { id: 'home', name: 'tabdn', path: '', what: 'Overview and demos' },
             { id: 'tabc', name: 'Build a table server', path: 'tabc/', what: 'Turn a CSV into a single-file server that filters, sorts, and groups millions of rows',
                 uses: 'Compiles math filters into tabc’s query engine using mathzetta/formulas.' },
-            { id: 'tables', name: 'Hosted tables', path: DATA_URL, what: 'Live tables powered by tabc, including full Retrosheet baseball stats' },
-            { id: 'examples', name: 'Tables in a web page', path: 'examples/', what: '2025 batting and pitching stats running completely in your browser' },
-            { id: 'weather', name: 'Population and weather', path: 'examples/population-and-weather/', what: 'Explore a world map colored by your own climate formulas and matching regions',
-                uses: 'Compiles formulas into checked JavaScript functions and runs them across 41,141 map cells.' },
-            { id: 'grocery', name: 'A grocery aisle', path: 'examples/grocery/', what: 'Browse 3,000 US grocery products as cards you can filter and sort with formulas',
-                uses: 'Uses tabview’s card layout with formula filters, sliders, and sorting.' },
             { id: 'generator', name: 'Make an embeddable table', path: 'tabview/generator/', what: 'Turn any CSV into a standalone table you can paste into your site',
                 uses: 'Compiles column formulas into fast JavaScript loops right in the browser.' },
-            { id: 'tabview', name: 'Table demo', path: 'tabview/demo/', what: 'Interactive baseball stats: filter, add columns, group, pivot, and export to Excel' },
+            { id: 'tables', name: 'Hosted tables', path: 'tables.html', what: 'Live tables powered by tabc, including full Retrosheet baseball stats' },
+            { id: 'examples', name: 'Tables in a web page', path: 'examples/', what: '2025 batting and pitching stats running completely in your browser' },
+            { id: 'tabview', name: 'Table demo', path: 'tabview/demo/', under: 'examples', what: 'Interactive baseball stats: filter, add columns, group, pivot, and export to Excel' },
+            { id: 'displays', name: 'Custom displays', path: 'displays.html', what: 'The same formulas and sliders driving a world map and a grid of product cards' },
+            { id: 'weather', name: 'Population and weather', path: 'examples/population-and-weather/', under: 'displays', what: 'Explore a world map colored by your own climate formulas and matching regions',
+                uses: 'Compiles formulas into checked JavaScript functions and runs them across 41,141 map cells.' },
+            { id: 'grocery', name: 'A grocery aisle', path: 'examples/grocery/', under: 'displays', what: 'Browse 3,000 US grocery products as cards you can filter and sort with formulas',
+                uses: 'Uses tabview’s card layout with formula filters, sliders, and sorting.' },
             { id: 'help', name: 'Help', path: 'help.html', what: 'Guide to writing filters, adding columns, grouping, exporting, and hosting' },
             { id: 'hosting', name: 'Host your table', path: 'hosting.html', what: 'Join the waitlist for hosted tabdn tables' },
         ],
@@ -140,6 +143,9 @@ export const SITES = [
 export const site = (id) => SITES.find((s) => s.id === id);
 
 /** A page's link from `base` (the site's url, or a relative base): base + path, or the path itself when it is a full address. */
+/** The pages a site's menus list: not its home, not the ones `under` another. */
+export const menuPages = (s) => s.pages.filter((p) => p.path !== '' && !p.under);
+
 export const pageHref = (base, p) => (/^https?:\/\//.test(p.path) ? p.path : base + p.path);
 
 /** A page's full URL: the site's url + the page's path. */
