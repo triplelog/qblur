@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>qblur · image filters written as math</title>
-<meta name="description" content="Image filters written as math. Chain them, tune them, share them as a link — everything runs in your browser, on the GPU or the CPU.">
+<title>qblur · Image filters powered by math</title>
+<meta name="description" content="Create image filters with simple math formulas. Chain effects, adjust sliders, and share them as links — everything runs locally in your browser on GPU or CPU.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Image filters written as math">
-<meta property="og:description" content="Chain filters, tune their knobs, and share the result as a link. Runs in the browser, on photos, video and GIFs.">
+<meta property="og:title" content="Image filters powered by math">
+<meta property="og:description" content="Chain filters, tweak sliders, and share your effects as a link. Runs in your browser on photos, videos, and GIFs.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -94,58 +94,57 @@
 <body>
 <main class="home">
 <section class="ss-cell ss-p1 qb-head">
-  <h1>Image filters written as math</h1>
+  <h1>Image filters powered by math</h1>
   <p class="intro">
 <!-- claude-ui:begin editor-intro -->
-Write a filter as math, give it knobs and notes, save it, and share it as a link anyone can open, change and keep as their own. Everything runs in your browser — nothing is uploaded.
+Turn any math formula into a live image filter. Add sliders, save your favorites, or share a link so anyone can try and remix it. Everything runs locally in your browser — your photos are never uploaded.
 <!-- claude-ui:end editor-intro -->
   </p>
-  <p class="ways"><a class="ss-btn ss-btn-primary" href="editor.html">Open the editor</a> <a class="ss-btn" id="guide-link" href="../docs/filters.md">Read the guide</a></p>
+  <p class="ways"><a class="ss-btn ss-btn-primary" href="editor.html">Open editor</a> <a class="ss-btn" id="guide-link" href="../docs/filters.md">Read the guide</a></p>
 </section>
 
 <section class="ss-cell ss-p4" aria-labelledby="try-heading">
-  <h2 class="ss-band" id="try-heading">Try one</h2>
+  <h2 class="ss-band" id="try-heading">Try it live</h2>
   <div class="try">
     <figure class="try-picture" id="picture">
       <div id="frame"></div>
       <figcaption>
-        <label class="own" title="a photo or a video from your computer — it stays on your computer">Use your own photo or video<input type="file" id="file" accept="image/*,video/*"></label>
-        <button type="button" id="compare" aria-pressed="false" title="the photo without the filter">Show the original</button>
-        <button type="button" id="expand" aria-pressed="false" title="the picture over the whole window (Esc closes)">⤢ Expand</button>
-        <button type="button" id="save" hidden title="the picture with the filter, as a PNG">Download</button>
+        <label class="own" title="Open a photo or video from your device — nothing is uploaded">Use your own photo or video<input type="file" id="file" accept="image/*,video/*"></label>
+        <button type="button" id="compare" aria-pressed="false" title="View the original image">Show original</button>
+        <button type="button" id="expand" aria-pressed="false" title="Expand to full screen (Esc to close)">⤢ Expand</button>
+        <button type="button" id="save" hidden title="Download the filtered image as PNG">Download</button>
         <span class="hint" id="credit">Photo by <a href="https://unsplash.com/@bradleyallweilphoto?utm_source=unsplash&amp;utm_medium=referral&amp;utm_content=creditCopyText" target="_blank" rel="noopener">Bradley Allweil</a> on <a href="https://unsplash.com/photos/green-trees-and-mountains-during-daytime-c2xLHa-3L8c?utm_source=unsplash&amp;utm_medium=referral&amp;utm_content=creditCopyText" target="_blank" rel="noopener">Unsplash</a></span>
       </figcaption>
     </figure>
     <div class="try-side">
-      <p>A filter is math run on every pixel: <code>r g b</code> the pixel's color, <code>x y</code> its position (0–1), <code>px py</code> in pixels,
-        <code>gray</code> its brightness, <code>t</code> the frame. Change the math and the picture follows.</p>
-      <label for="math">The filter</label>
+      <p>Every filter is a formula evaluated per pixel: <code>r g b</code> for color, <code>x y</code> for position (0–1), <code>px py</code> for pixel coordinates,
+        <code>gray</code> for brightness, and <code>t</code> for animation time. Edit the formula to see it update live.</p>
+      <label for="math">Filter formula</label>
       <textarea id="math" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="error">rgb * (1 - 1.6 ((x - 0.5)^2 + (y - 0.5)^2))</textarea>
       <div id="error" role="status"></div>
       <div id="presets" role="group" aria-label="Filters to try"></div>
-      <p class="ways"><a class="ss-btn ss-btn-primary" id="open-editor" href="editor.html">Open this filter in the editor →</a></p>
-      <p class="hint more">The editor has the rest: GIFs, filters chained with knobs, a library to start from, selecting part of a picture, text and brushes, and downloads at full size. To write and save your own filters, <a href="filters.html">open the filters page</a>.</p>
+      <p class="ways"><a class="ss-btn ss-btn-primary" id="open-editor" href="editor.html">Open in editor →</a></p>
+      <p class="hint more">The full editor supports GIFs, chained filters with sliders, a built-in library, selections, text, brushes, and full-res exports. Want to build and save custom filters? Visit the <a href="filters.html">filters page</a>.</p>
     </div>
   </div>
 </section>
 
 <section class="ss-cell ss-p3" aria-labelledby="apps-heading">
-  <h2 class="ss-band" id="apps-heading">Just want one thing done?</h2>
+  <h2 class="ss-band" id="apps-heading">Quick tools</h2>
   <div class="apps">
-    <a href="avatar/"><b>Profile picture</b>Centered on you, in a style, the background blurred, replaced or removed.</a>
-    <a href="move/"><b>Make it move</b>A wave, a ripple, a slow zoom: a photo saved as a GIF or a video.</a>
-    <a href="text/"><b>Fancy text</b>Words as a picture: gold, chrome, fire, a photo inside the letters.</a>
+    <a href="avatar/"><b>Profile picture</b>Centered on you, apply a style, and blur, replace, or remove the background.</a>
+    <a href="move/"><b>Make it move</b>Add waves, ripples, zoom, or glitch motion to any photo and export as GIF or video.</a>
+    <a href="text/"><b>Fancy text</b>Create styled text graphics with gold, chrome, fire, or photo fills.</a>
   </div>
 </section>
 
 <section class="ss-cell ss-p2" id="embed-section" aria-labelledby="embed-heading">
-  <h2 class="ss-band" id="embed-heading">On your own site</h2>
+  <h2 class="ss-band" id="embed-heading">Use qblur on your site</h2>
   <p style="margin:0">
 <!-- claude-ui:begin embed-blurb -->
-qblur is a JavaScript library: one <code>&lt;script&gt;</code> from a CDN puts these filters — or your own math — on your pages,
-live on photos, video or a webcam, with knobs, share links and text. It runs on the GPU, or the CPU where there is none (Node too). Free, MIT.
+qblur is also a standalone JavaScript library. Drop in one CDN <code>&lt;script&gt;</code> to run these filters — or your own formulas — on photos, videos, or webcams with sliders, share links, and text overlays. Runs on WebGL with an automatic CPU fallback (and works in Node). Free and MIT licensed.
 <!-- claude-ui:end embed-blurb -->
-    <a href="../docs/library.md">How to use it →</a></p>
+    <a href="../docs/library.md">Read the docs →</a></p>
 </section>
 </main>
 <script type="module" src="home.js"></script>

@@ -169,15 +169,15 @@
     <details>
       <summary class="hint">Writing your own formula</summary>
       <div class="formula-help">
-        <p>A formula gives a color for each pixel of the letters (or the border). It can use
-        <code>x y</code> — where the pixel is, 0 to 1 across and down the text; <code>px py</code> — the same in pixels;
-        <code>t</code> — time, so anything with <code>t</code> in it moves; <code>c1 c2</code> — the two colors above it
-        (one channel of each: <code>red(c1) green(c1) blue(c1)</code>, 0 to 1 — <code>(red(c1), green(c2), blue(c1))</code> mixes them);
-        <code>pattern</code> — the picture, or <code>pattern(px * 2, py * 2)</code> to read it elsewhere.</p>
-        <p>Colors are written <code>(r, g, b)</code> from 0 to 1. Some ideas:
+        <p>Write a formula that returns a color for each pixel of the letters or border. Available variables:
+        <code>x y</code> (0 to 1 across and down), <code>px py</code> (pixel coordinates),
+        <code>t</code> (animation time — anything using <code>t</code> animates), <code>c1 c2</code> (the two color pickers above;
+        access channels with <code>red(c1)</code>, <code>green(c1)</code>, <code>blue(c1)</code>), and
+        <code>pattern</code> (the image above, or <code>pattern(px * 2, py * 2)</code> to scale/sample it).</p>
+        <p>Colors are <code>(r, g, b)</code> from 0 to 1. Examples:
         <code>mix(c1, c2, y)</code> · <code>fromhsv((fract(x + t / 200), 0.8, 1))</code> ·
         <code>if fract(px / 20) &lt; 0.5 then c1 else c2</code> · <code>pattern * (1.2, 1, 0.8)</code> ·
-        <code>c1 * (0.6 + 0.4 sin(py / 4))</code>. The full list is in <a href="../guide.html">the guide</a>; <a href="../editor.html">the editor</a> does whole pictures.</p>
+        <code>c1 * (0.6 + 0.4 sin(py / 4))</code>. See <a href="../guide.html">the guide</a> for the full reference, or try <a href="../editor.html">the full editor</a> for photos.</p>
       </div>
     </details>
 

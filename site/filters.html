@@ -312,11 +312,11 @@
   <h1>Filters</h1>
   <span class="hint bar-what">a filter is math run on every pixel — <a href="#help" class="help-link" title="how to write a filter">how do I write one?</a></span>
   <span class="spacer"></span>
-  <label class="button" title="a photo, a video or a GIF from your computer — it stays on your computer">Open a picture…<input type="file" class="pick" id="file" accept="image/*,video/*,.gif"></label>
-  <select id="photo" hidden title="or try one of these" aria-label="or try one of these pictures"></select>
-  <button id="quick-link" title="copy a link to this filter (not the picture): anyone who opens it can change it and keep their own">Copy link</button>
-  <button id="quick-download" class="primary use-only" title="the result at the picture's full size (more choices under Download)">Download</button>
-  <a class="button primary write-only" id="to-editor" href="editor.html" title="this filter in the editor: on your own picture, with selections, text and downloads">Use it in the editor →</a>
+  <label class="button" title="Open a photo, video, or GIF from your device — nothing is uploaded">Open file…<input type="file" class="pick" id="file" accept="image/*,video/*,.gif"></label>
+  <select id="photo" hidden title="Or try a sample image" aria-label="or try one of these pictures"></select>
+  <button id="quick-link" title="Copy a shareable link to this filter (your image is not included)">Copy link</button>
+  <button id="quick-download" class="primary use-only" title="Download at full resolution (more options under Download)">Download</button>
+  <a class="button primary write-only" id="to-editor" href="editor.html" title="Open this filter in the full editor with selections, text, and exports">Use in editor →</a>
   <span class="hint write-only" id="to-apps">or in <a class="to-app" data-app="avatar" href="avatar/">Profile picture</a> · <a class="to-app" data-app="move" href="move/">Make it move</a> · <a class="to-app" data-app="text" href="text/">Fancy text</a></span>
   <a class="hint" id="guide-link" href="guide.html">Guide</a>
 </header>
@@ -398,11 +398,11 @@
       <hr class="divider">
       <section id="add-section" aria-labelledby="add-heading">
         <h3 id="add-heading" class="part"><span class="write-only">Add a new filter</span><span class="use-only">Choose a filter</span></h3>
-        <p class="hint use-only">Use one in place of what is here, or Add it as one more step. To write your own, <a href="filters.html" class="to-filters">open the filters page</a>.</p>
+        <p class="hint use-only">Replace the current filter or add one as a new step. Want to write your own? Visit the <a href="filters.html" class="to-filters">filters page</a>.</p>
         <div class="add write-only">
-          <input type="text" id="expr" class="expr" style="flex:1; width:auto" placeholder="write its math: 1 - rgb" spellcheck="false" aria-label="the new filter's math"><select id="expr-space" title="the color space r g b are in" aria-label="color space"><option value="srgb">sRGB</option><option value="linear">linear</option><option value="hsv">HSV</option><option value="hsl">HSL</option><option value="lab">Lab</option><option value="oklab">OKLab</option><option value="ycbcr">YCbCr</option></select><button id="add-expr" class="primary">Add</button>
+          <input type="text" id="expr" class="expr" style="flex:1; width:auto" placeholder="Formula, e.g. 1 - rgb" spellcheck="false" aria-label="the new filter's math"><select id="expr-space" title="Color space for r, g, b" aria-label="color space"><option value="srgb">sRGB</option><option value="linear">linear</option><option value="hsv">HSV</option><option value="hsl">HSL</option><option value="lab">Lab</option><option value="oklab">OKLab</option><option value="ycbcr">YCbCr</option></select><button id="add-expr" class="primary">Add</button>
         </div>
-        <div class="hint write-only">Then give it knobs and notes in its step (<b>Edit</b> shows them on any step). <a href="#help" class="help-link" id="help-link" title="how to write a filter">How do I write one?</a></div>
+        <div class="hint write-only">Click <b>Edit</b> on any step to add sliders and notes. <a href="#help" class="help-link" id="help-link" title="How to write a filter">How do I write one?</a></div>
         <details id="help" class="write-only"><summary class="hint">How to write a filter</summary><div id="help-body"></div></details>
         <h4 class="part">Your saved filters</h4>
         <ul id="saved" class="rows"></ul>

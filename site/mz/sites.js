@@ -21,7 +21,7 @@
 
 import { MATHZETTA_URL, SITE_URLS, EXTERNAL_URLS, DATA_URL } from './urls.js';
 export { MATHZETTA_URL, SITE_URLS };
-export const MATHZETTA_TAGLINE = 'Math written any way, read into one form, written out every way.';
+export const MATHZETTA_TAGLINE = 'Parse math in any notation and convert it to LaTeX, code, speech, and more.';
 export const SOURCE_URL = 'https://github.com/triplelog/mathzetta';
 
 // a stand-in for a site whose domain isn't chosen: change the URL here, nothing else
@@ -34,31 +34,31 @@ export const SITES = [
         id: 'math', name: 'MathZetta', url: MATHZETTA_URL, tagline: MATHZETTA_TAGLINE, look: 'shioh',
         logo: { src: 'logos/mathzetta.png', width: 595, height: 105 },   // beside chrome.js (from the portfolio's branding/final/mathzetta/logo.png); Convert's and the CAS pages' sidebar
         pages: [
-            { id: 'home', name: 'MathZetta', path: '', what: 'what it reads, what it writes, the API' },
-            { id: 'playground', name: 'Playground', path: 'demos/', what: 'type math and see the postfix, the tree and every output' },
-            { id: 'convert', name: 'Convert', path: 'convert/', what: 'math in any notation — text, LaTeX, JavaScript, Python, SQL, GLSL — to every format, copyable',
-                uses: 'every outputter at once, and each output read back to check it means the same' },
-            { id: 'operators', name: 'Operators', path: 'demos/operations.html', what: 'what each operator reads and writes as' },
-            { id: 'quiz', name: 'Postfix quiz', path: 'quiz.html', what: 'learn the postfix algorithm: turn an expression into postfix one move at a time, with hints',
-                uses: 'the quiz’s precedences come from the operator table and every answer is checked against parse()' },
-            { id: 'rules', name: 'CAS rules', path: 'cas/', what: 'the rules under MathZetta CAS: simplification and derivatives as YAML rules you can step through, change and test',
-                uses: 'rewriting the postfix with YAML rules: differentiation and simplification, the engine under the exact CAS (@mathzetta/cas)' },
-            { id: 'api', name: 'API', path: 'api.html', what: 'the functions, with live examples' },
-            { id: 'cdn', name: 'CDN', path: 'cdn.html', what: 'tick the outputs a page needs and get the tag, the imports or an import map from jsDelivr, with the size' },
-            { id: 'tests', name: 'Test runner', path: 'demos/test-runner.html', what: 'the checks, run in your browser' },
+            { id: 'home', name: 'MathZetta', path: '', what: 'Overview, live demo, and API' },
+            { id: 'playground', name: 'Playground', path: 'demos/', what: 'Type math and inspect the postfix, tree, and every output' },
+            { id: 'convert', name: 'Convert', path: 'convert/', what: 'Convert between plain math, LaTeX, JavaScript, Python, SQL, Excel, and GLSL',
+                uses: 'Runs every output format at once and parses each one back to verify it matches.' },
+            { id: 'operators', name: 'Operators', path: 'demos/operations.html', what: 'Every supported operator with live examples' },
+            { id: 'quiz', name: 'Postfix quiz', path: 'quiz.html', what: 'Practice converting expressions to postfix one step at a time',
+                uses: 'Uses the operator table for precedence and checks every answer with parse().' },
+            { id: 'rules', name: 'CAS rules', path: 'cas/', what: 'Explore and edit the YAML simplification and derivative rules behind MathZetta CAS',
+                uses: 'Rewrites postfix expressions with editable YAML rules for simplification and derivatives.' },
+            { id: 'api', name: 'API', path: 'api.html', what: 'Full API reference with editable live examples' },
+            { id: 'cdn', name: 'CDN', path: 'cdn.html', what: 'Pick the outputs you need and get a jsDelivr script tag or import map' },
+            { id: 'tests', name: 'Test runner', path: 'demos/test-runner.html', what: 'Run the test suite in your browser' },
         ],
     },
     {
         // the Inline Math library's site
         id: 'inlinemath', name: 'Inline Math', url: SITE_URLS.inlinemath,
-        tagline: 'Math drawn as HTML and CSS, every part of it addressable.',
+        tagline: 'Render math with plain HTML and CSS — every part clickable, styleable, and animatable.',
         pages: [
-            { id: 'home', name: 'Inline Math', path: '', what: 'a gallery of drawn math, each part findable, colorable, animated between steps',
-                uses: 'draws anything MathZetta reads; node ids are postfix positions, so a spoken word or a rule step lights up the part it means' },
-            { id: 'docs', name: 'Get started', path: 'docs.html', what: 'install from npm or a CDN, draw, the live view, every option, Markdown and the CAS' },
-            { id: 'markdown', name: 'Markdown', path: 'markdown.html', what: 'Markdown with math, {{…}} worked out, definitions remembered' },
-            { id: 'cas', name: 'CAS', path: 'cas.html', what: 'simplify, solve and differentiate, the steps drawn as math' },
-            { id: 'print', name: 'Printables', path: 'print.html', what: 'quizzes, tests and worksheets to print or save as PDF, with answer keys and step-by-step solutions' },
+            { id: 'home', name: 'Inline Math', path: '', what: 'Live demos, step animations, and a gallery of rendered math',
+                uses: 'Renders anything MathZetta parses, with node IDs tied to speech segments and CAS steps.' },
+            { id: 'docs', name: 'Get started', path: 'docs.html', what: 'Install via npm or CDN, rendering options, live views, Markdown, and CAS' },
+            { id: 'markdown', name: 'Markdown', path: 'markdown.html', what: 'Write Markdown with math, calculated blocks, and reusable variables' },
+            { id: 'cas', name: 'CAS', path: 'cas.html', what: 'Simplify, solve, differentiate, and integrate with step-by-step math' },
+            { id: 'print', name: 'Printables', path: 'print.html', what: 'Create printable quizzes and worksheets with answer keys and solutions' },
         ],
     },
     {
@@ -67,39 +67,39 @@ export const SITES = [
         // (pyslots' charts are on Ball Monitor, below).
         id: 'code', name: 'tabdn', url: SITE_URLS.code, look: 'shioh',
         logo: { src: 'logos/tabdn.png', width: 340, height: 95 },   // beside chrome.js (from the portfolio's branding/final/tabdn/logo.png); the sidebar shows it instead of the name
-        tagline: 'Data tables of any size: a CSV becomes one file that serves it, or a table that runs in the page — filters written as math.',
+        tagline: 'Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.',
         pages: [
-            { id: 'home', name: 'tabdn', path: '', what: 'everything here' },
-            { id: 'tabc', name: 'Build a table server', path: 'tabc/', what: 'a CSV becomes one file that serves it: filter, sort, group and pivot millions of rows; built in your browser',
-                uses: 'a filter typed as math becomes tabc’s query grammar (mathzetta/formulas)' },
-            { id: 'tables', name: 'Hosted tables', path: DATA_URL, what: 'tables served by tabc: every Retrosheet batting and pitching line, and more' },
-            { id: 'examples', name: 'Tables in a web page', path: 'examples/', what: '2025 batting and pitching, running entirely in the browser' },
-            { id: 'weather', name: 'Population and weather', path: 'examples/population-and-weather/', what: 'a world map colored by your formulas over each place’s climate, similar climates, and the outlines of regions that match your criteria',
-                uses: 'each formula becomes a checked JavaScript function (tabview’s compiler) run over 41,141 cells; the cells are also a tabview table' },
-            { id: 'grocery', name: 'A grocery aisle', path: 'examples/grocery/', what: '3,000 US groceries from Open Food Facts as cards you pick with a formula, sliders for its letters, sorted any way',
-                uses: 'tabview’s card option: the table’s filter, variables, sort and pages, each row drawn as a card' },
-            { id: 'generator', name: 'Make an embeddable table', path: 'tabview/generator/', what: 'a CSV becomes a table you paste into any page',
-                uses: 'formulas compiled to JavaScript loops over the columns, in the visitor’s browser' },
-            { id: 'tabview', name: 'Table demo', path: 'tabview/demo/', what: 'batting data in the browser: filter, add columns, group, pivot, export to .xlsx with live formulas' },
-            { id: 'help', name: 'Help', path: 'help.html', what: 'how to write a filter, add and arrange columns, group and export; running and hosting your own table server' },
-            { id: 'hosting', name: 'Host your table', path: 'hosting.html', what: 'join the waitlist to have your table hosted on our servers' },
+            { id: 'home', name: 'tabdn', path: '', what: 'Overview and demos' },
+            { id: 'tabc', name: 'Build a table server', path: 'tabc/', what: 'Turn a CSV into a single-file server that filters, sorts, and groups millions of rows',
+                uses: 'Compiles math filters into tabc’s query engine using mathzetta/formulas.' },
+            { id: 'tables', name: 'Hosted tables', path: DATA_URL, what: 'Live tables powered by tabc, including full Retrosheet baseball stats' },
+            { id: 'examples', name: 'Tables in a web page', path: 'examples/', what: '2025 batting and pitching stats running completely in your browser' },
+            { id: 'weather', name: 'Population and weather', path: 'examples/population-and-weather/', what: 'Explore a world map colored by your own climate formulas and matching regions',
+                uses: 'Compiles formulas into checked JavaScript functions and runs them across 41,141 map cells.' },
+            { id: 'grocery', name: 'A grocery aisle', path: 'examples/grocery/', what: 'Browse 3,000 US grocery products as cards you can filter and sort with formulas',
+                uses: 'Uses tabview’s card layout with formula filters, sliders, and sorting.' },
+            { id: 'generator', name: 'Make an embeddable table', path: 'tabview/generator/', what: 'Turn any CSV into a standalone table you can paste into your site',
+                uses: 'Compiles column formulas into fast JavaScript loops right in the browser.' },
+            { id: 'tabview', name: 'Table demo', path: 'tabview/demo/', what: 'Interactive baseball stats: filter, add columns, group, pivot, and export to Excel' },
+            { id: 'help', name: 'Help', path: 'help.html', what: 'Guide to writing filters, adding columns, grouping, exporting, and hosting' },
+            { id: 'hosting', name: 'Host your table', path: 'hosting.html', what: 'Join the waitlist for hosted tabdn tables' },
         ],
     },
     {
         // qblur' site
         id: 'qblur', name: 'qblur', url: SITE_URLS.qblur,
-        tagline: 'Image filters written as math.',
+        tagline: 'Image filters powered by math.',
         pages: [
-            { id: 'home', name: 'qblur', path: '', what: 'a filter is a formula: try one on a picture, then take it to the editor',
-                uses: 'a formula over pixel values compiled to a WebGL shader (mathzetta/glsl), with a CPU fallback from the same formula' },
-            { id: 'editor', name: 'Editor', path: 'editor.html', what: 'filters on your picture: choose and chain them, tune their knobs on a large preview, select and draw on the picture, download or share a link' },
-            { id: 'filters', name: 'Filters', path: 'filters.html', what: 'write a filter as maths, with knobs and notes and a live preview; save it in your browser or share it as a link' },
-            { id: 'avatar', name: 'Profile picture', path: 'avatar/', what: 'a profile picture from any photo: centered on you, in a style, the background blurred, replaced or removed (a cut-out sticker)' },
+            { id: 'home', name: 'qblur', path: '', what: 'Try math-based image filters live, then open them in the editor',
+                uses: 'Compiles pixel formulas into WebGL shaders with mathzetta/glsl, plus a CPU fallback.' },
+            { id: 'editor', name: 'Editor', path: 'editor.html', what: 'Apply and chain filters, tweak sliders, mask or draw on your photo, and export' },
+            { id: 'filters', name: 'Filters', path: 'filters.html', what: 'Write your own image filters with math, add sliders, and share them as a link' },
+            { id: 'avatar', name: 'Profile picture', path: 'avatar/', what: 'Turn any photo into a styled profile picture with a blurred, replaced, or removed background' },
             // Color splash (splash/) is on hold: its code stays in qblur/demo/splash/, unbuilt and unlinked
-            { id: 'move', name: 'Make it move', path: 'move/', what: 'a photo with a wave, a ripple, a slow zoom or a glitch, saved as a GIF or a video' },
-            { id: 'text', name: 'Fancy text', path: 'text/', what: 'words as a picture: gold, chrome, fire, a photo inside the letters, or any formula for the letters and their border' },
-            { id: 'guide', name: 'Guide', path: 'guide.html', what: 'how filters are written' },
-            { id: 'library', name: 'On your site', path: 'library.html', what: 'qblur on your own pages: one script from a CDN, the API, examples' },
+            { id: 'move', name: 'Make it move', path: 'move/', what: 'Animate a photo with waves, ripples, zoom, or glitch effects and export as GIF or video' },
+            { id: 'text', name: 'Fancy text', path: 'text/', what: 'Style text as an image with gold, chrome, fire, photo fills, or custom math formulas' },
+            { id: 'guide', name: 'Guide', path: 'guide.html', what: 'How to write custom filters' },
+            { id: 'library', name: 'On your site', path: 'library.html', what: 'Add qblur filters to your own site with a single CDN script' },
         ],
     },
     {
