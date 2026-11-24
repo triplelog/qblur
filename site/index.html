@@ -127,7 +127,7 @@
   .try-picture.expanded figcaption .hint a { color: #fff !important; }
 
   /* the small apps: a card each */
-  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .7rem; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .7rem; }   /* auto-fit: the tools share the row, however many there are */
   .apps a { display: block; padding: .7rem .9rem; background: var(--ss-panel); border: 1px solid var(--ss-rule); border-radius: var(--ss-radius-sm); text-decoration: none; }
   .apps a:hover, .apps a:focus-visible { background: var(--ss-panel-strong); }
   .apps b { display: block; font-family: var(--ss-font-head); margin-bottom: .15rem; }
@@ -163,7 +163,7 @@ Turn any math formula into a live image filter. Add sliders, save your favorites
       <p>Every filter is a formula evaluated per pixel: <code>r g b</code> for color, <code>x y</code> for position (0–1), <code>px py</code> for pixel coordinates,
         <code>gray</code> for brightness, and <code>t</code> for animation time. Edit the formula to see it update live.</p>
       <label for="math">Filter formula</label>
-      <textarea id="math" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="error">rgb * (1 - 1.6 ((x - 0.5)^2 + (y - 0.5)^2))</textarea>
+      <textarea id="math" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="error">(r,g,b)*(0.5+0.5*sin(x*pi*16))+(gray,g,b)*(0.5-0.5*sin(x*pi*16))</textarea>
       <div id="error" role="status"></div>
       <div id="presets" role="group" aria-label="Filters to try"></div>
       <p class="ways"><a class="ss-btn ss-btn-primary" id="open-editor" href="editor.html">Open in editor →</a></p>

@@ -15,6 +15,7 @@ const OWN_MAX = 1600;        // a photo of one's own: at most this on its long s
 const CLIP_MAX = 960;        // a video's frames: smaller, so even the CPU keeps up
 /** Filters to try: each a line of math (test/examples.test.js compiles them). */
 export const PRESETS = [
+    ['Stripes', '(r,g,b)*(0.5+0.5*sin(x*pi*16))+(gray,g,b)*(0.5-0.5*sin(x*pi*16))'],
     ['Vignette', 'rgb * (1 - 1.6 ((x - 0.5)^2 + (y - 0.5)^2))'],
     ['Invert', '1 - rgb'],
     ['Black and white', 'gray'],

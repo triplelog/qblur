@@ -325,7 +325,8 @@ await writeFile(join(ROOT, 'site/models/NOTICE'), [notice[0], ...notice.slice(1)
         for (const f of (await readdir(join(ROOT, 'site', dir))).sort()) if (!f.startsWith('.') && !(skip && skip.test(f))) kept.push([`/${dir}/${f}`, seconds]);
     }
     for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) kept.push([`/${f}`, 604800]);
-    await writeFile(join(ROOT, 'site/_headers'), kept.map(([path, seconds]) => `${path}\n  Cache-Control: public, max-age=${seconds}\n`).join(''));
+    const security = '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n\n';
+    await writeFile(join(ROOT, 'site/_headers'), security + kept.map(([path, seconds]) => `${path}\n  Cache-Control: public, max-age=${seconds}\n`).join(''));
 }
 console.log(`site: mathzetta ${v.mathzetta} and Inline Math ${v.inlinemath} from the CDN (${await checkCdn(cdnUsed)} addresses checked)`);
 console.log('dist/: qblur.js, qblur.global.min.js, qblur-apply.js, qblur-element.js, qblur.core.js, qblur.external.js, qblur.external.global.min.js · site/: index.html, home.js, editor.html, filters.html, app.js, cpu-worker.js, guide.html, library.html, privacy.html, terms.html, 404.html, robots.txt, sitemap.xml, shioh-style.css, site-theme.css, shioh.js, shell.js, avatar/, splash/, move/, text/, apps.css, mz/, photos/, ort/, models/ (' + shipped.join(', ') + ')');
