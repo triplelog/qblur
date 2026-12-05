@@ -9,6 +9,7 @@ export const SITE_URLS = {
     inlinemath: 'https://inlinemath.com/',
     code: 'https://tabdn.com/',
     qblur: 'https://qblur.com/',
+    videos: 'https://calculusvideos.com/',
 };
 /** Projects built on MathZetta that aren't family sites (they don't use this chrome): MathZetta's home links their examples. */
 export const EXTERNAL_URLS = {

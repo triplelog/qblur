@@ -1,6 +1,6 @@
 /**
  * The MathZetta family of sites: where each one lives and what is on it. A domain is written in
- * urls.js (this file reads it from there): mathzetta.com, inlinemath.com, qblur.com and tabdn.com are final;
+ * urls.js (this file reads it from there): mathzetta.com, inlinemath.com, qblur.com, tabdn.com and calculusvideos.com are final;
  * a site whose domain isn't gets a stand-in `url` and `placeholder: true`; a site that isn't public
  * yet is `unlisted: true`. Every page, header, footer and the "used for" list on MathZetta's home
  * read their links from here.
@@ -106,15 +106,22 @@ export const SITES = [
         ],
     },
     {
-        // not public yet (mathtutor and calcvidnew stay private for now): its pages mount the chrome,
+        // Calculus Videos (calcvidnew: one page and its narration server; live since 2026-11-30)
+        id: 'videos', name: 'Calculus Videos', url: SITE_URLS.videos, look: 'shioh',
+        tagline: 'Any derivative, integral, limit or equation worked out step by step, as a narrated video.',
+        pages: [
+            { id: 'home', name: 'Calculus Videos', path: '', what: 'Type a derivative, an integral, a limit or an equation and watch it worked out step by step, narrated',
+                uses: 'Every video is made with MathZetta: MathZetta CAS works out the steps, Inline Math draws them, and mathzetta/speech ties each spoken word to the part of the math it describes.' },
+        ],
+    },
+    {
+        // not public yet (mathtutor stays private for now): its pages mount the chrome,
         // the rest of the family doesn't link it
         id: 'learn', name: 'Learn', url: placeholder('learn'), placeholder: true, unlisted: true,
-        tagline: 'Practice with explained steps, and videos that talk you through them.',
+        tagline: 'Practice with explained steps.',
         pages: [
             { id: 'practice', name: 'Practice', path: '', what: 'algebra practice that names the mistake, with classes and reports for teachers',
                 uses: 'every step a student types is read by MathZetta and matched against the course’s rules; mastered steps are done for them' },
-            { id: 'videos', name: 'Videos', path: 'videos/', what: 'a derivative worked out step by step, narrated',
-                uses: 'the narration comes from mathzetta/speech, each spoken word tied to the part of the math it describes' },
         ],
     },
     {
