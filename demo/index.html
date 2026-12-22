@@ -32,11 +32,9 @@
     "gifenc": "/node_modules/gifenc/dist/gifenc.esm.js"
 } }
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <script>document.documentElement.classList.add('ss-js')</script>
 <link rel="stylesheet" href="shioh-style.css">
+<link rel="stylesheet" href="/node_modules/mathzetta-sites/src/shioh-frame.css">
 <link rel="stylesheet" href="site-theme.css">
 <style>
   body { margin: 0; font: 15px/1.5 var(--mz-font); color: var(--mz-fg); }
@@ -149,8 +147,8 @@ qblur is also a standalone JavaScript library. Drop in one CDN <code>&lt;script&
 </main>
 <script type="module" src="home.js"></script>
 <script type="module">
-import { mountShell } from './shell.js';
-mountShell({ page: 'home', base: './' });
+import { mountChrome } from '/node_modules/mathzetta-sites/src/chrome.js';
+mountChrome({ site: 'qblur', page: 'home', base: './', bare: true });
 </script>
 <script src="shioh.js" defer></script>
 </body>

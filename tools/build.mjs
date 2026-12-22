@@ -35,6 +35,8 @@
  */
 import { rollup } from 'rollup';
 import { libraries, isLibrary, cdnUrl, fileUrl, replaceImportMap, checkCdn, cdnUrlsIn } from 'mathzetta-sites/cdn.mjs';
+import { prerenderSite } from 'mathzetta-sites/prerender.mjs';
+import { preloadSite } from 'mathzetta-sites/preload.mjs';
 import terser from '@rollup/plugin-terser';
 import { cp, mkdir, readFile, writeFile, readdir, access, rm } from 'node:fs/promises';
 import { guidePage, forSite } from './markdown.mjs';
@@ -106,7 +108,7 @@ function head(page, { path, card, description, schema }) {
         ...(url ? [`<link rel="canonical" href="${attr(url)}">`] : []),
         '<meta property="og:type" content="website">',
         '<meta property="og:site_name" content="qblur">',
-        `<meta property="og:title" content="${attr(ownOg('title') ?? title.replace(/^qblur · /, '').replace(/ — qblur$/, '').replace(/^./, (c) => c.toUpperCase()))}">`,
+        `<meta property="og:title" content="${attr(ownOg('title') ?? title.replace(/^qblur · /, '').replace(/ · qblur$/, '').replace(/^./, (c) => c.toUpperCase()))}">`,
         `<meta property="og:description" content="${attr(ownOg('description') ?? text)}">`,
         ...(url ? [`<meta property="og:url" content="${attr(url)}">`] : []),
         `<meta property="og:image" content="${attr(siteUrl ? `${siteUrl}share/${card}.jpg` : `${up}share/${card}.jpg`)}">`,
@@ -139,27 +141,12 @@ const LOAD_FAILED = `<script>addEventListener('error', function (e) {
   d.appendChild(b); (document.body || document.documentElement).appendChild(d);
 }, true);</script>`;
 
-/**
- * The modules a page will fetch from jsDelivr, found ahead (its bundle's imports through its import map, then each
- * module's own static imports, fetched now), as <link rel="modulepreload">s after the import map: the browser asks for
- * them all at once instead of one level at a time. Without the network the page just doesn't get them.
- */
-async function preloads(page, bundleFile) {
-    const map = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(page)[1]).imports;
-    const importsIn = (code) => [...code.matchAll(/\b(?:from|import)\s*["']([^"']+)["']/g)].map((m) => m[1]);
-    const resolve = (spec, from) => (/^\.{0,2}\//.test(spec) ? new URL(spec, from).href : map[spec]);
-    const seen = new Set();
-    let next = importsIn(await readFile(bundleFile, 'utf8')).map((s) => map[s]).filter((u) => u?.startsWith('https://'));
-    try {
-        while (next.length) {
-            next = next.filter((u) => !seen.has(u));
-            for (const u of next) seen.add(u);
-            const codes = await Promise.all(next.map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return [u, await r.text()]; }));
-            next = codes.flatMap(([u, code]) => importsIn(code).map((s) => resolve(s, u))).filter((u) => u?.startsWith('https://'));
-        }
-    } catch (e) { console.log(`note: no module preloads for ${bundleFile.replace(ROOT, '')} (${e.message})`); return page; }
-    const links = ['<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>', ...[...seen].map((u) => `<link rel="modulepreload" href="${u}">`)];
-    return page.replace(/(<script type="importmap">[\s\S]*?<\/script>\n)/, (m) => m + links.join('\n') + '\n');
+/** The site's HTML files: at its root, and one per app folder. */
+async function* sitePages() {
+    for (const e of await readdir(join(ROOT, 'site'), { withFileTypes: true })) {
+        if (e.isFile() && e.name.endsWith('.html')) yield join(ROOT, 'site', e.name);
+        else if (APPS.includes(e.name)) yield join(ROOT, 'site', e.name, 'index.html');
+    }
 }
 
 // the library: one ES module and one classic script, with MathZetta's GLSL output bundled in
@@ -207,24 +194,22 @@ await mkdir(join(ROOT, 'site'), { recursive: true });
 await bundle('demo/app.js', 'app.js');
 await bundle('src/cpu-worker.js', 'cpu-worker.js', { worker: true });
 await bundle('demo/home.js', 'home.js');
-await writeFile(join(ROOT, 'site/index.html'), head(await preloads(siteMap(home, null)   // the home page: no object model, no Inline Math
+await writeFile(join(ROOT, 'site/index.html'), head(siteMap(home, null)   // the home page: no object model, no Inline Math
     .replaceAll('href="../docs/filters.md"', 'href="guide.html"')
-    .replaceAll('href="../docs/library.md"', 'href="library.html"'),
-    join(ROOT, 'site/home.js')), { path: '', card: 'index', schema: webApp('qblur') }));
+    .replaceAll('href="../docs/library.md"', 'href="library.html"'), { path: '', card: 'index', schema: webApp('qblur') }));
 for (const [page, source, name] of [['editor.html', html, 'qblur editor'], ['filters.html', filtersHtml, 'qblur filters']]) {
-    await writeFile(join(ROOT, 'site', page), head(await preloads(siteMap(source, './ort/ort.wasm.min.mjs')
+    await writeFile(join(ROOT, 'site', page), head(siteMap(source, './ort/ort.wasm.min.mjs')
         .replaceAll('href="../docs/filters.md"', 'href="guide.html"')
         .replaceAll('href="../docs/library.md"', 'href="library.html"')
-        .replaceAll('/node_modules/mathzetta-sites/src/', './mz/')
         .replace('/node_modules/@mathzetta/inlinemath/inlinemath.css', () => { const url = fileUrl('inlinemath', 'inlinemath.css', v); cdnUsed.push(url); return url; }),   // the knobs and notes are drawn by Inline Math
-        join(ROOT, 'site/app.js')), { path: page, card: 'index', schema: webApp(name) }));
+        { path: page, card: 'index', schema: webApp(name) }));
 }
 if (!siteUrl) console.log('note: set SITE_URL (or "homepage" in package.json) for absolute og:image / og:url / canonical in link previews');
 // the two documents, linking each other by their site names
 const siteLinks = (html) => html.replaceAll('href="filters.md', 'href="guide.html').replaceAll('href="library.md', 'href="library.html');
-await writeFile(join(ROOT, 'site/guide.html'), head(siteLinks(guidePage(forSite(await readFile(join(ROOT, 'docs/filters.md'), 'utf8')), { title: 'How to write an image filter as math — qblur guide' })),
+await writeFile(join(ROOT, 'site/guide.html'), head(siteLinks(guidePage(forSite(await readFile(join(ROOT, 'docs/filters.md'), 'utf8')), { title: 'How to write an image filter as math · qblur' })),
     { path: 'guide.html', card: 'docs', description: 'How to write an image filter as math: what an expression can use — the pixel, its neighbors, where it is, time, other pictures — with examples to try in the editor.' }));
-await writeFile(join(ROOT, 'site/library.html'), head(siteLinks(guidePage(await readFile(join(ROOT, 'docs/library.md'), 'utf8'), { title: 'Image filters on your own pages: the JavaScript library — qblur', page: 'library' })),
+await writeFile(join(ROOT, 'site/library.html'), head(siteLinks(guidePage(await readFile(join(ROOT, 'docs/library.md'), 'utf8'), { title: 'Image filters on your own pages: the JavaScript library · qblur', page: 'library' })),
     { path: 'library.html', card: 'docs', schema: { '@type': 'SoftwareSourceCode', name: '@mathzetta/qblur', codeRepository: 'https://github.com/triplelog/qblur',
         programmingLanguage: 'JavaScript', license: 'https://opensource.org/licenses/MIT' }, description: 'qblur on your own pages: one script tag or an ES module from a CDN, filters on the GPU or the CPU (in Node too), knobs, video, text and sharing — with working examples.' }));
 // the site's essentials: privacy and terms (drafts: the owner fills the {{…}}), a 404, robots.txt and a sitemap from the registry
@@ -232,7 +217,7 @@ await writeFile(join(ROOT, 'site/library.html'), head(siteLinks(guidePage(await 
 // page edits it), and fill the {{KEY}}s of both pages; an empty one stays {{KEY}}. When nothing is left to fill, the
 // "Draft" note at the top goes.
 const details = JSON.parse(await readFile(join(ROOT, 'docs/site-details.json'), 'utf8'));
-for (const [name, title] of [['privacy', 'Privacy — qblur'], ['terms', 'Terms of use — qblur']]) {
+for (const [name, title] of [['privacy', 'Privacy · qblur'], ['terms', 'Terms of use · qblur']]) {
     let md = (await readFile(join(ROOT, `docs/${name}.md`), 'utf8')).replace(/\{\{([A-Z_]+)\}\}/g, (all, key) => (details[key] ? String(details[key]) : all));
     const unfilled = [...md.matchAll(/\{\{([A-Z_]+)\}\}/g)].map((m) => m[1]);
     if (!unfilled.length) md = md.replace(/^> \*\*Draft\.\*\*[^\n]*\n(>[^\n]*\n)*\n?/m, '');
@@ -267,20 +252,19 @@ for (const app of APPS) {
     await mkdir(join(ROOT, 'site', app), { recursive: true });
     await bundle(`demo/${app}/app.js`, `${app}/app.js`);
     const page = await readFile(join(ROOT, 'demo', app, 'index.html'), 'utf8');
-    await writeFile(join(ROOT, 'site', app, 'index.html'), head(await preloads(siteMap(page, '../ort/ort.wasm.min.mjs')
-        .replaceAll('/node_modules/mathzetta-sites/src/', '../mz/')
-        .replaceAll('href="../../docs/filters.md', 'href="../guide.html'), join(ROOT, 'site', app, 'app.js')),   // the guide: the Markdown in dev, its page on the site
-        { path: `${app}/`, card: app, schema: webApp(/<title>([^<]*?) — qblur<\/title>/.exec(page)?.[1] ?? app) }));
+    await writeFile(join(ROOT, 'site', app, 'index.html'), head(siteMap(page, '../ort/ort.wasm.min.mjs')
+        .replaceAll('href="../../docs/filters.md', 'href="../guide.html'),   // the guide: the Markdown in dev, its page on the site
+        { path: `${app}/`, card: app, schema: webApp(/<title>([^<]*?) · qblur<\/title>/.exec(page)?.[1] ?? app) }));
 }
 await cp(join(ROOT, 'demo/apps.css'), join(ROOT, 'site/apps.css'));
 // the link-preview cards (tools/share-cards.mjs makes them)
 await cp(join(ROOT, 'demo/share'), join(ROOT, 'site/share'), { recursive: true });
 // the icons and the sidebar's logo: the portfolio's branding/final/qblur, copied into demo/ as they are
 for (const f of ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'logo.png']) await cp(join(ROOT, 'demo', f), join(ROOT, 'site', f));
-// the Shioh look and its sidebar (in place of the family's header and footer), the registry import pointed at site/mz/
+// the Shioh look and the site's own rules (the sidebar is mathzetta-sites', written into the pages at the end)
 for (const f of ['shioh-style.css', 'site-theme.css', 'shioh.js']) await cp(join(ROOT, 'demo', f), join(ROOT, 'site', f));
 await rm(join(ROOT, 'site/shioh.css'), { force: true });   // the old one-file stylesheet (now shioh-style.css + site-theme.css)
-await writeFile(join(ROOT, 'site/shell.js'), (await readFile(join(ROOT, 'demo/shell.js'), 'utf8')).replaceAll('/node_modules/mathzetta-sites/src/', './mz/'));
+await rm(join(ROOT, 'site/shell.js'), { force: true });   // the sidebar qblur built itself (now mathzetta-sites')
 await cp(join(ROOT, 'node_modules/mathzetta-sites/src'), join(ROOT, 'site/mz'), { recursive: true });   // the family's look, header and footer
 await cp(join(ROOT, 'demo/photos'), join(ROOT, 'site/photos'), { recursive: true, filter: (p) => !p.endsWith('README.md') && !p.includes('/originals') }).catch(() => {});
 // the object model and the runtime that runs it, served from the site itself
@@ -299,11 +283,12 @@ These parts of the site are other people's, under their own licenses:`,
         `ONNX Runtime Web (https://github.com/microsoft/onnxruntime), in ort/, which runs the object model: MIT license, Copyright (c)
 Microsoft Corporation (the full text: ort/LICENSE).`,
         `MobileSAM and Segment Anything's mask decoder, in models/: Apache License 2.0 (models/LICENSE, models/NOTICE).`,
+        `The Montserrat and Open Sans fonts, in mz/fonts/: SIL Open Font License 1.1 (mz/fonts/OFL.txt).`,
         `The sample photos and videos, in photos/: from Unsplash and Pexels, under the Unsplash License
 (https://unsplash.com/license) and the Pexels License (https://www.pexels.com/license/); each one's author is
 credited under it on the page (photos/index.json).`,
         `Loaded from elsewhere when a page opens: MathZetta and Inline Math (Copyright (c) 2025 Robert Wilcox, MIT license) from
-jsDelivr, and the Montserrat and Open Sans fonts (SIL Open Font License) from Google Fonts.`,
+jsDelivr, and the fonts picked for text on a picture (each under its own open license) from Google Fonts.`,
     ].join('\n\n') + '\n');
 }
 // only the shipped models (the MagicTouch ones were the only users of MediaPipe's runtime, so it isn't copied either)
@@ -328,5 +313,18 @@ await writeFile(join(ROOT, 'site/models/NOTICE'), [notice[0], ...notice.slice(1)
     const security = '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n\n';
     await writeFile(join(ROOT, 'site/_headers'), security + kept.map(([path, seconds]) => `${path}\n  Cache-Control: public, max-age=${seconds}\n`).join(''));
 }
+// the family's sidebar and footer, written into the pages (mathzetta-sites: the same functions mountChrome runs in development)
+for await (const file of sitePages()) {
+    const text = await readFile(file, 'utf8');
+    const depth = file.slice(join(ROOT, 'site').length + 1).split('/').length - 1;
+    const linked = text.replace(/(?:\.\/|\/)?(?:\.\.\/)*node_modules\/mathzetta-sites\/src\//g, `${depth ? '../'.repeat(depth) : './'}mz/`);
+    if (linked !== text) await writeFile(file, linked);
+}
+await prerenderSite(join(ROOT, 'site'));
+// the modules each page loads from jsDelivr, asked for at once instead of one level of imports at a time
+{
+    const { missed } = await preloadSite(join(ROOT, 'site'));
+    if (missed.length) console.log(`note: some module preloads are missing (${missed.join('; ')})`);
+}
 console.log(`site: mathzetta ${v.mathzetta} and Inline Math ${v.inlinemath} from the CDN (${await checkCdn(cdnUsed)} addresses checked)`);
-console.log('dist/: qblur.js, qblur.global.min.js, qblur-apply.js, qblur-element.js, qblur.core.js, qblur.external.js, qblur.external.global.min.js · site/: index.html, home.js, editor.html, filters.html, app.js, cpu-worker.js, guide.html, library.html, privacy.html, terms.html, 404.html, robots.txt, sitemap.xml, shioh-style.css, site-theme.css, shioh.js, shell.js, avatar/, splash/, move/, text/, apps.css, mz/, photos/, ort/, models/ (' + shipped.join(', ') + ')');
+console.log('dist/: qblur.js, qblur.global.min.js, qblur-apply.js, qblur-element.js, qblur.core.js, qblur.external.js, qblur.external.global.min.js · site/: index.html, home.js, editor.html, filters.html, app.js, cpu-worker.js, guide.html, library.html, privacy.html, terms.html, 404.html, robots.txt, sitemap.xml, shioh-style.css, site-theme.css, shioh.js, avatar/, move/, text/, apps.css, mz/, photos/, ort/, models/ (' + shipped.join(', ') + ')');

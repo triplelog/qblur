@@ -130,6 +130,8 @@ export interface Pass {
     graphics: Record<string, GraphicSpec>;
     /** Graphic names → their keys in compiled.graphics (`title` → `title~2`). */
     bind?: Record<string, string>;
+    /** Names GLSL refuses (`half`, `input` …) → what the fragment shader calls them. Only there when the filter has one. */
+    glslNames?: Record<string, string>;
     keepInput: number;
     blendKept: boolean;
 }

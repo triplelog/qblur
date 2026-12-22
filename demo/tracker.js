@@ -431,6 +431,13 @@ export function createTracker({ frames, w, h, getFrame, onProgress = () => {} })
         flagged(threshold = 0.55) {                    // scores are against the keyframes', which are 1
             return results.map((r, k) => (r && r.from !== 'key' && r.score < threshold ? k : -1)).filter((k) => k >= 0);
         },
+        /** The keyframes and the outlines, for undo; restore() puts them back. (Each outline, and what a keyframe learned, is made once and not written to again.) */
+        snapshot: () => ({ version, keyframes: [...keyframes], models: [...models], results: [...results] }),
+        restore(kept) {
+            for (const [map, was] of [[keyframes, kept.keyframes], [models, kept.models]]) { map.clear(); for (const [k, v] of was) map.set(k, v); }
+            kept.results.forEach((r, k) => { results[k] = r; });
+            version = kept.version;
+        },
         reset() { keyframes.clear(); models.clear(); results.fill(null); cache.clear(); version++; },
     };
 }

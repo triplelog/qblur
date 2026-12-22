@@ -10,7 +10,8 @@
  * The pages' own CSS reads the family's --mz-* variables (they used to come from
  * mathzetta-sites/site.css); here they take the Shioh values, so every page follows. Each part of a
  * page is a cell: the editor's top, its stage and each tab's panels, every section of the small
- * apps, the documents. Sidebar and family links: shell.js.
+ * apps, the documents. The sidebar, the wide pages' bar, the footer and the fonts are the family's
+ * (mathzetta-sites: chrome.js, shioh-frame.css, loaded between the two files above).
  */
 :root {
 	--mz-accent: var(--ss-accent);
@@ -23,30 +24,8 @@
 }
 /* on the darkest cell, small text takes the full ink (the muted gray is 3.9:1 there) */
 .ss-p5 { --ss-muted: var(--ss-ink); --mz-muted: var(--ss-ink); }
-/* the logo: as wide as the sidebar allows; in the phone bar, the bar's height */
-.ss-logo img { max-width: 200px; display: block; margin: 0 auto; }
-@media (max-width: 860px) { .ss-navcell .ss-logo img { width: auto; height: 2.2rem; margin: 0; } }
 body.ss a:not(.ss-btn):not(.button) { color: var(--ss-link); }
 body.ss .ss-cell a:not(.ss-btn):not(.ss-logo):not(.button) { color: inherit; }
-.qb-footer p { margin: .3rem 0; font-size: .85rem; }
-.qb-footer .qb-family { display: flex; flex-wrap: wrap; gap: .2rem .7rem; }
-/* the phone footer (shell.js): the essentials of the sidebar's second cell, which phones don't show */
-.qb-footer.ss-phone-only p { margin: .2rem 0; }
-.qb-footer.ss-phone-only .qb-family { gap: .1rem 1rem; }
-.qb-footer.ss-phone-only .qb-family a { display: inline-block; padding: .3rem 0; }
-
-/* ---- wide pages (shell.js's `wide`: the editor, the filters page): no sidebar column, the nav a bar across the top ---- */
-body.qb-wide .ss-shell { grid-template-columns: minmax(0, 1fr); max-width: 2000px; }
-body.qb-wide .ss-sidebar { position: static; max-height: none; overflow: visible; }
-body.qb-wide .ss-sidebar > .ss-desktop-only { display: none; }
-body.qb-wide .qb-footer.ss-phone-only { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; align-items: center; padding-bottom: var(--ss-pad-y); }
-@media (min-width: 861px) {
-	body.qb-wide .ss-navcell { display: flex; align-items: center; gap: 1.2rem; padding: .35rem .8rem; }
-	body.qb-wide .ss-navcell .ss-logo { margin: 0; padding: 0; background: none; flex: none; }
-	body.qb-wide .ss-navcell .ss-logo img { width: auto; height: 2.3rem; margin: 0; }
-	body.qb-wide .ss-navcell .ss-nav { flex-direction: row; flex-wrap: wrap; gap: .15rem; }
-	body.qb-wide .ss-navcell .ss-nav a { padding: .3rem .6rem; }
-}
 
 /* ---- the editor (demo/editor.html, and demo/filters.html made from it): the stage beside the tabbed controls ---- */
 body.ss .tabs { margin: 0; }
@@ -57,8 +36,8 @@ body.ss .page > .qb-head { background: var(--ss-p1); }
 body.ss .page .bar { position: static; background: transparent; border-bottom: 1px solid var(--ss-rule); padding-top: 0; }
 body.ss .page .bar h1 { font-family: var(--ss-font-head); font-weight: 800; }
 /* wide pages: the page's bar is one slim cell, so the pictures get the height */
-body.qb-wide .page > .qb-head { padding-top: .5rem; padding-bottom: .5rem; }
-body.qb-wide .page .bar { border-bottom: 0; padding: 0; }
+body.ss-wide .page > .qb-head { padding-top: .5rem; padding-bottom: .5rem; }
+body.ss-wide .page .bar { border-bottom: 0; padding: 0; }
 body.ss .page .intro { color: var(--ss-ink); }
 body.ss .row { margin-top: 0; gap: var(--ss-gap); }
 body.ss .pictures { background: var(--ss-p4); border: 1px solid var(--ss-border); border-radius: var(--ss-radius); box-shadow: 0 2px 12px rgb(0 0 0 / .28); padding: var(--ss-pad-y) var(--ss-pad-x); box-sizing: border-box; }
@@ -122,8 +101,6 @@ body.ss .qb-doc .scroll { overflow-x: auto; background: #fff; border: 1px solid 
 body.ss .qb-doc .scroll td code { background: rgb(0 0 0 / .05); }
 body.ss .qb-doc blockquote { margin: 1rem 0; padding: .6rem 1rem; background: var(--ss-panel-strong); border-left: 4px solid var(--ss-accent); border-radius: 0 var(--ss-radius-sm) var(--ss-radius-sm) 0; }
 body.ss .qb-doc blockquote p { margin: 0; }
-.qb-skip { position: absolute; left: -9999px; top: 8px; z-index: 50; background: #fff; color: var(--ss-ink); padding: .4rem .8rem; border-radius: var(--ss-radius-sm); }
-.qb-skip:focus { left: 8px; }
 /* a file chooser inside its label (.pick): out of sight, not out of the keyboard's reach — Tab reaches it, Space or
    Enter opens it, and its label shows the focus */
 label:has(> input[type=file].pick) { position: relative; }

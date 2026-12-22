@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.1
+
+In the library: settings in the filter format, and names on the GPU. The rest is the site's.
+
+- **Security, the site's editor and filters page:** a link or a saved filter could run script in the page: a knob's
+  value (`with`) was written into the page's markup. Everything a filter says (names, authors, descriptions, labels,
+  values, math) now goes on the page as text and properties. Links made before open as they did.
+- A link or a saved filter with a setting of the wrong kind (a number for a color, text for a number) opens with that
+  knob at its default (`demo/settings.js`); the filters page stopped working on one. A link that can't be read always
+  leaves a working page, and one unreadable saved filter no longer hides the others.
+- Names GLSL reserves (`half`, `input`, `output`, `flat`, `k__1` …) work on the GPU: the shader calls them something else
+  (`pass.glslNames`), where the filter used to run on the CPU without a word. Every other filter's shader is unchanged,
+  to the letter.
+- A chain with two filters whose knobs share a name, one a number and one a color, compiles: a setting for that name is
+  the first one's, and the other keeps its default.
+- The editor: a download is always what is on screen (after a knob was dragged, an opacity changed or time moved it could
+  be the picture before); half-transparent pixels keep their color in downloads and GIFs; a photo still loading when
+  another is chosen no longer replaces it; very long, thin pictures (4 × 6000) are drawn instead of vanishing.
+- **Undo and redo** in the editor and on the filters page: two buttons over the picture, Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z and
+  Ctrl+Y. They cover the filter (steps, knobs, opacity, math, notes, words, strokes, its name), the pictures it uses, the
+  photo, the selection (picked points, fills, the brush, the AI's proposals), the tracking, the crop and the download options.
+  A drag or a stroke is one step, and so is what is typed in a box (where Cmd/Ctrl+Z stays the browser's). The link in the
+  address follows, without new entries in the browser's history. 100 steps, fewer when they hold more than 128 MB of photos,
+  GIFs and masks that are no longer on screen (`demo/history.js`).
+- The editor: another preview size keeps the selection (it was cleared); a brush's "undo stroke" is now "remove last stroke";
+  Backspace while tracing over a playing clip no longer fails; the same file can be opened twice in a row.
+- The home page and the small apps draw on the CPU while the browser has taken the graphics context away, and go back to
+  the GPU when it is given back (they stayed black); Fancy text works without WebGL; a filter of yours that doesn't
+  compile is said so in the profile picture instead of stopping the page.
+- `npm run test:browser` checks all of this in Chrome, undo with real mouse and key events.
+
 ## 0.3.0
 
 - **`away`** in filters: how far each pixel is from the selection, in pixels (0 inside it, and everywhere when nothing

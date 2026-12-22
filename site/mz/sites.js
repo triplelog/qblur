@@ -6,7 +6,7 @@
  * read their links from here.
  *
  *   import { SITES, site, pageUrl, showcase } from 'mathzetta-sites';
- *   pageUrl('code', 'tabc')   →  'https://tabdn.com/tabc/'
+ *   pageUrl('code', 'server')   →  'https://tabdn.com/server/'
  *
  * A site: { id, name, url, tagline, placeholder?, unlisted?, external?, pages: [ { id, name, path, what, uses? } ] }.
  *   path      relative to the site's url ('' is the site's home), or a full address for a page served
@@ -17,6 +17,12 @@
  *             that page instead), still in the sitemap and MathZetta's examples
  *   unlisted  not public yet: its own pages mount the chrome as usual, but the family menu, the
  *             footers and MathZetta's home leave it out until the flag goes
+ *   look      'shioh': the site's frame is the Shioh sidebar (chrome.js), not the shared header and footer
+ *   logo      the sidebar's picture instead of the name: { src, width, height }, beside chrome.js — or, with
+ *             `own: true`, at the site's root
+ *   made      what the sidebar says after "Made with MathZetta" (default: MathZetta's tagline)
+ *   menu      extra links in the site's menu that aren't pages: [ { after: page id, name, path, what } ]
+ *   homeName  what the menu calls the home page (default: Home)
  *   external  built on MathZetta but a separate project: shown among the examples on MathZetta's
  *             home, not in the family menu or the footers (it doesn't use this chrome)
  */
@@ -31,10 +37,8 @@ const placeholder = (name) => `https://${name}.mathzetta.com/`;
 
 export const SITES = [
     {
-        // look: 'shioh': pages that mount the shared chrome (Convert, the CAS pages) get the Shioh frame,
-        // matching the pages with mathzetta-website's own shell.js
         id: 'math', name: 'MathZetta', url: MATHZETTA_URL, tagline: MATHZETTA_TAGLINE, look: 'shioh',
-        logo: { src: 'logos/mathzetta.png', width: 595, height: 105 },   // beside chrome.js (from the portfolio's branding/final/mathzetta/logo.png); Convert's and the CAS pages' sidebar
+        logo: { src: 'logos/mathzetta.png', width: 595, height: 105 },   // beside chrome.js (from the portfolio's branding/final/mathzetta/logo.png)
         pages: [
             { id: 'home', name: 'MathZetta', path: '', what: 'Overview, live demo, and API' },
             { id: 'playground', name: 'Playground', path: 'demos/', what: 'Type math and inspect the postfix, tree, and every output' },
@@ -52,7 +56,10 @@ export const SITES = [
     },
     {
         // the Inline Math library's site
-        id: 'inlinemath', name: 'Inline Math', url: SITE_URLS.inlinemath,
+        id: 'inlinemath', name: 'Inline Math', url: SITE_URLS.inlinemath, look: 'shioh',
+        logo: { src: 'logo.png', width: 647, height: 108, own: true },
+        made: 'it reads the math you type here', homeName: 'Draw math',
+        menu: [{ after: 'home', name: 'Gallery', path: '#gallery-card', what: 'Every kind of math Inline Math draws, each input editable' }],   // a card of the home page, so not a page (or in the sitemap)
         tagline: 'Render math with plain HTML and CSS — every part clickable, styleable, and animatable.',
         pages: [
             { id: 'home', name: 'Inline Math', path: '', what: 'Live demos, step animations, and a gallery of rendered math',
@@ -64,7 +71,8 @@ export const SITES = [
         ],
     },
     {
-        // tabdn: data tables only — a CSV becomes a .com table server (tabc), tables in the browser (tabview),
+        // tabdn: data tables only — a CSV becomes a .com table server ("the tabdn server" in public; tabc is its
+        // name in the source only, and the old address /tabc/ redirects), tables in the browser (tabview),
         // the examples. sqldn, pyslots and the Sheets sidebar are kept in their repos but are off this site
         // (pyslots' charts are on Ball Monitor, below).
         id: 'code', name: 'tabdn', url: SITE_URLS.code, look: 'shioh',
@@ -72,11 +80,11 @@ export const SITES = [
         tagline: 'Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.',
         pages: [
             { id: 'home', name: 'tabdn', path: '', what: 'Overview and demos' },
-            { id: 'tabc', name: 'Build a table server', path: 'tabc/', what: 'Turn a CSV into a single-file server that filters, sorts, and groups millions of rows',
-                uses: 'Compiles math filters into tabc’s query engine using mathzetta/formulas.' },
+            { id: 'server', name: 'Build a table server', path: 'server/', what: 'Turn a CSV into a single-file server that filters, sorts, and groups millions of rows',
+                uses: 'Compiles math filters into the server’s query engine using mathzetta/formulas.' },
             { id: 'generator', name: 'Make an embeddable table', path: 'tabview/generator/', what: 'Turn any CSV into a standalone table you can paste into your site',
                 uses: 'Compiles column formulas into fast JavaScript loops right in the browser.' },
-            { id: 'tables', name: 'Hosted tables', path: 'tables.html', what: 'Live tables powered by tabc, including full Retrosheet baseball stats' },
+            { id: 'tables', name: 'Hosted tables', path: 'tables.html', what: 'Live tables served by tabdn, including full Retrosheet baseball stats' },
             { id: 'examples', name: 'Tables in a web page', path: 'examples/', what: '2025 batting and pitching stats running completely in your browser' },
             { id: 'tabview', name: 'Table demo', path: 'tabview/demo/', under: 'examples', what: 'Interactive baseball stats: filter, add columns, group, pivot, and export to Excel' },
             { id: 'displays', name: 'Custom displays', path: 'displays.html', what: 'The same formulas and sliders driving a world map and a grid of product cards' },
@@ -89,8 +97,10 @@ export const SITES = [
         ],
     },
     {
-        // qblur' site
-        id: 'qblur', name: 'qblur', url: SITE_URLS.qblur,
+        // qblur's site
+        id: 'qblur', name: 'qblur', url: SITE_URLS.qblur, look: 'shioh',
+        logo: { src: 'logo.png', width: 279, height: 122, own: true },
+        made: 'every filter here is math it reads',
         tagline: 'Image filters powered by math.',
         pages: [
             { id: 'home', name: 'qblur', path: '', what: 'Try math-based image filters live, then open them in the editor',
@@ -149,11 +159,20 @@ export const SITES = [
 /** A site by id, or undefined. */
 export const site = (id) => SITES.find((s) => s.id === id);
 
-/** A page's link from `base` (the site's url, or a relative base): base + path, or the path itself when it is a full address. */
 /** The pages a site's menus list: not its home, not the ones `under` another. */
 export const menuPages = (s) => s.pages.filter((p) => p.path !== '' && !p.under);
 
-export const pageHref = (base, p) => (/^https?:\/\//.test(p.path) ? p.path : base + p.path);
+/**
+ * The sites whose host (Cloudflare) serves help.html at /help and sends /help.html there: a full address on them is
+ * written short. A relative link keeps the file's name, so it works on any local server; the build shortens those
+ * (tools/addresses.mjs).
+ */
+export const SHORT_SITES = new Set(['math', 'inlinemath', 'code', 'qblur'].map((id) => SITE_URLS[id]));
+/** A page's address from `base` (a site's url, or a relative base): 'help.html' → 'https://tabdn.com/help', './help.html'. */
+export const address = (base, path) => base + (SHORT_SITES.has(base) ? path.replace(/\.html$/, '') : path);
+
+/** A page's link from `base` (the site's url, or a relative base): its address, or the path itself when it is a full one. */
+export const pageHref = (base, p) => (/^https?:\/\//.test(p.path) ? p.path : address(base, p.path));
 
 /** A page's full URL: the site's url + the page's path. */
 export function pageUrl(siteId, pageId = 'home') {

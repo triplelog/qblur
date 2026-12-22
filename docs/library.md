@@ -1,6 +1,6 @@
 # qblur on your own pages
 
-qblur is the library behind [the editor](https://qblur.com/editor.html): image filters written as math, compiled to
+qblur is the library behind [the editor](https://qblur.com/editor): image filters written as math, compiled to
 WebGL shaders, with the same pixels from plain JavaScript where there is no GPU. Put it on any page
 with one `<script>` from a CDN — no build step, no server, nothing uploaded: the pictures stay in the
 visitor's browser.
@@ -256,7 +256,7 @@ called that`), without throwing.
 
 ```js
 const { runner, engine, reason } = createRunner(compiled, {
-  gl: canvas.getContext('webgl'),   // null or missing: the CPU
+  gl: canvas.getContext('webgl'),   // null or missing: the CPU (a filter that sets `a`: see premultipliedAlpha below)
   prefer: 'auto',                   // 'gpu' or 'cpu' to insist
   precision: 'byte',                // 'half' or 'float' keeps values over 1 between passes (bloom, edges)
 });
@@ -287,7 +287,8 @@ runner.precision;     // what the GPU gave: 'byte', 'half' or 'float'
 
 - `preserveDrawingBuffer: true` keeps the result on the canvas after the frame, so `canvas.toBlob()` can save
   it later (otherwise call it straight after `draw()`).
-- `premultipliedAlpha: false` keeps transparent results (`a` below 1) as they are.
+- `premultipliedAlpha: false` for a filter that sets `a`: a half-transparent pixel then shows, and saves, in its own color
+  (without it the browser takes the color to be multiplied by `a` already, and it comes out too bright).
 - WebGL 2: `canvas.getContext('webgl2')` and `compileFilter(def, { version: 300 })`.
 - The browser can take the context away (a GPU reset, a sleeping laptop): listen for `webglcontextlost`
   (call `preventDefault()`), and on `webglcontextrestored` make a new runner.
@@ -530,7 +531,7 @@ of that size, or with the CPU runner on a picture of that size.
 ## Sharing filters
 
 ```js
-const link = filterToLink(def, 'https://qblur.com/editor.html');   // https://qblur.com/editor.html#eyJmb3Jt… — opens in the editor
+const link = filterToLink(def, 'https://qblur.com/editor');   // https://qblur.com/editor#eyJmb3Jt… — opens in the editor
 const json = filterToJSON(def);                          // the document, defaults left out
 readFilter(text);                                        // whatever was pasted: a link, JSON, or an expression
 filterFromLink(location.hash);                           // a filter from your own page's address
@@ -552,7 +553,7 @@ LIBRARY.filter((f) => f.group === 'Blur & edges').map((f) => f.name);
 const comic = LIBRARY.find((f) => f.name === 'Comic');   // a chain of four
 ```
 
-The editor's library (*From the library*, in its [Filter tab](https://qblur.com/editor.html)) puts any of them on your own photo, with its knobs; the [filters page](https://qblur.com/filters.html) shows their math.
+The editor's library (*From the library*, in its [Filter tab](https://qblur.com/editor)) puts any of them on your own photo, with its knobs; the [filters page](https://qblur.com/filters) shows their math.
 
 ## Reference
 

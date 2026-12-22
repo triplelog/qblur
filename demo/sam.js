@@ -22,7 +22,7 @@ const LONG = 1024;
 /** The picture scaled (bilinear) so its longer side is 1024: [h, w, 3] floats 0…255. */
 export function scaled(rgba, w, h) {
     const s = LONG / Math.max(w, h);
-    const nw = Math.round(w * s), nh = Math.round(h * s);
+    const nw = Math.max(1, Math.round(w * s)), nh = Math.max(1, Math.round(h * s));
     const data = new Float32Array(nw * nh * 3);
     for (let y = 0; y < nh; y++) {
         const fy = Math.max(0, Math.min(h - 1, (y + 0.5) / s - 0.5));

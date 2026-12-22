@@ -9,7 +9,7 @@
  * "Your filter" (a filter of the user's, from the filters page) runs after, then the text's own transparency is put back.
  * The letters are the selection, so a filter there can use `selected` and `away` (pixels from the letters).
  */
-import { createView, openFile, loadPicture, samplePhotos, download, saveGif, MZ, yourFilterPicker } from '../kit.js';
+import { createView, openFile, loadPicture, samplePhotos, download, saveGif, MZ, yourFilterPicker, canvasWithin, turns } from '../kit.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -199,13 +199,23 @@ $('words').addEventListener('input', () => useFont($('font').value).then(soon));
 
 const samples = await samplePhotos();
 $('sample').append(new Option('a sample photo', ''), ...samples.map((p, i) => new Option(p.title || p.file, String(i))));
+const choosing = turns();                                        // (a photo still loading when another is chosen doesn't replace it)
+/** The picture `pattern` is, once it has loaded; true when it is (still) the one wanted. */
+async function usePattern(loading, failed) {
+  const mine = choosing();
+  try {
+    const picture = await loading;
+    if (mine()) pattern = picture;
+    return mine();
+  } catch (e) { if (mine()) status(failed ?? e.message, true); return false; }
+}
+const useSample = (p) => usePattern(loadPicture(p.url, 1200), `Could not load "${p.title || p.file}": choose another photo, or one of yours.`);
 $('sample').onchange = async () => {
-  const p = samples[Number($('sample').value)];
-  if (p) { pattern = await loadPicture(p.url, 1200); update(); }
+  const p = samples[$('sample').value];
+  if (p && await useSample(p)) update();
 };
 $('file').onchange = async () => {
-  try { pattern = await openFile($('file').files[0], 1600); $('sample').value = ''; update(); }
-  catch (e) { status(e.message, true); }
+  if (await usePattern(openFile($('file').files[0], 1600))) { $('sample').value = ''; update(); }
 };
 
 $('download').onclick = async () => {
@@ -218,8 +228,7 @@ $('download').onclick = async () => {
 /** A GIF can't be partly transparent: its frames are drawn on the background color (white when there is none). */
 $('gif').onclick = async () => {
   if (!view) return;
-  const s = Math.min(1, 640 / Math.max(W, H));
-  const small = Object.assign(document.createElement('canvas'), { width: Math.round(W * s), height: Math.round(H * s) });
+  const small = canvasWithin(W, H, 640);
   const g = small.getContext('2d', { willReadFrequently: true });
   const t0 = t;
   moving = false;                                              // the GIF draws its own frames
@@ -244,7 +253,7 @@ $('gif').onclick = async () => {
 
 // start: a sample picture ready for "Picture", the first font loaded
 const first = Math.max(0, samples.findIndex((p) => /charleston/i.test(p.title || p.file)));
-if (samples[first]) { $('sample').value = String(first); pattern = await loadPicture(samples[first].url, 1200); }
+if (samples[first]) { $('sample').value = String(first); await useSample(samples[first]); }
 await useFont($('font').value);
 update();
 requestAnimationFrame(frame);

@@ -51,4 +51,4 @@ These terms are governed by the laws of {{JURISDICTION}}, and disputes go to the
 
 ## Contact
 
-{{OWNER_LEGAL_NAME}} · {{CONTACT_EMAIL}}
+{{OWNER_LEGAL_NAME}} · [{{CONTACT_EMAIL}}](mailto:{{CONTACT_EMAIL}})

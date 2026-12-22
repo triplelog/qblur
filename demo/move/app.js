@@ -10,7 +10,7 @@
  * when none), at a zoom that is the user's formula of `p` (how far along the path: 0 → 1 and back, once over the length
  * saved, so a GIF loops) and `t`. cx, cy and p are knobs set from JS every frame; the zoom is math in the filter.
  */
-import { createView, openFile, loadPicture, samplePhotos, showCredit, download, saveGif, byName, MZ, yourFilterPicker } from '../kit.js';
+import { createView, openFile, loadPicture, samplePhotos, showCredit, download, saveGif, byName, MZ, yourFilterPicker, canvasWithin, turns } from '../kit.js';
 import { makePath, pointAt, progress } from '../path.js';
 
 const $ = (id) => document.getElementById(id);
@@ -136,8 +136,7 @@ function frame() {
 }
 
 async function usePicture(canvas, credit = '') {
-  const s = Math.min(1, SHOW / Math.max(canvas.width, canvas.height));
-  const shown = Object.assign(document.createElement('canvas'), { width: Math.round(canvas.width * s), height: Math.round(canvas.height * s) });
+  const shown = canvasWithin(canvas.width, canvas.height, SHOW);
   shown.getContext('2d').drawImage(canvas, 0, 0, shown.width, shown.height);
   state.picture = shown;
   if (!view) view = createView($('frame'), shown.width, shown.height, { label: 'the moving picture' });
@@ -161,24 +160,33 @@ $('pause').onclick = () => {
   $('pause').textContent = state.playing ? 'Pause' : 'Play';
   $('pause').setAttribute('aria-pressed', String(!state.playing));
 };
+const choosing = turns();                                // (a photo still loading when another is chosen doesn't replace it)
 $('file').onchange = async () => {
-  try { await usePicture(await openFile($('file').files[0], 2048)); $('sample').value = ''; }
-  catch (e) { status(e.message, true); }
+  const mine = choosing();
+  try {
+    const picture = await openFile($('file').files[0], 2048);
+    if (!mine()) return;
+    await usePicture(picture);
+    $('sample').value = '';
+  } catch (e) { if (mine()) status(e.message, true); }
+};
+const useSample = async (p) => {
+  const mine = choosing();
+  try {
+    const picture = await loadPicture(p.url, 2048);
+    if (mine()) await usePicture(picture, p.credit);
+  } catch { if (mine()) status(`Could not load "${p.title || p.file}": choose another photo, or one of yours.`, true); }
 };
 const samples = await samplePhotos();
 $('sample').append(new Option('a sample photo', ''), ...samples.map((p, i) => new Option(p.title || p.file, String(i))));
-$('sample').onchange = async () => {
-  const p = samples[Number($('sample').value)];
-  if (p) await usePicture(await loadPicture(p.url, 2048), p.credit);
-};
+$('sample').onchange = () => { const p = samples[$('sample').value]; if (p) return useSample(p); };
 
 /** The GIF: `length` seconds at 15 frames a second, t moving as it does on screen, at most 480 px. */
 $('gif').onclick = async () => {
   if (!view || state.busy) return;
   state.busy = true;
   const count = Math.round(Number($('length').value) * FPS);
-  const s = Math.min(1, GIF / Math.max(state.picture.width, state.picture.height));
-  const small = Object.assign(document.createElement('canvas'), { width: Math.round(state.picture.width * s), height: Math.round(state.picture.height * s) });
+  const small = canvasWithin(state.picture.width, state.picture.height, GIF);
   const g = small.getContext('2d', { willReadFrequently: true });
   const t0 = state.t;
   try {
@@ -251,7 +259,7 @@ $('clear-path').onclick = () => { state.path = makePath(DRIFT); if (state.drawin
 
 useMotion(MOTIONS[0]);
 const first = Math.max(0, samples.findIndex((p) => /mountain/i.test(p.title || p.file)));
-if (samples[first]) { $('sample').value = String(first); await usePicture(await loadPicture(samples[first].url, 2048), samples[first].credit); }
+if (samples[first]) { $('sample').value = String(first); await useSample(samples[first]); }
 useMotion(state.motion);
 requestAnimationFrame(frame);
 

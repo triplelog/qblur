@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="mz-light">
 <head>
 <meta charset="utf-8">
-<title>Privacy — qblur</title>
+<title>Privacy · qblur</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" href="mz/fonts/open-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="mz/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="description" content="How qblur handles your data: your pictures stay in your browser — no accounts, no uploads.">
 <link rel="canonical" href="https://qblur.com/privacy.html">
 <meta property="og:type" content="website">
@@ -27,9 +29,6 @@
   b.style.cssText = 'flex:none;padding:.35rem .9rem;font:inherit;font-weight:600;color:#fff;background:#000080;border:0;border-radius:4px;cursor:pointer';
   d.appendChild(b); (document.body || document.documentElement).appendChild(d);
 }, true);</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <script>document.documentElement.classList.add('ss-js')</script>
 <link rel="stylesheet" href="shioh-style.css">
 <link rel="stylesheet" href="site-theme.css">
@@ -40,45 +39,60 @@
   blockquote p { margin: 0; }
   p code, li code, td code { overflow-wrap: anywhere; }      /* a long address or name wraps on a phone */
 </style>
+<link rel="stylesheet" href="mz/shioh-frame.css">
 </head>
 <body class="ss">
-<main>
+
+<a class="mz-skip" href="#main">Skip to content</a>
+<div class="ss-shell">
+<aside class="ss-sidebar" aria-label="qblur">
+  <section class="ss-cell ss-p1 ss-navcell"><a class="ss-logo" href="./"><img src="./logo.png" alt="qblur" width="279" height="122"></a><button class="ss-btn ss-menu-btn" type="button" aria-controls="ss-site-nav" aria-expanded="false">Menu</button><nav class="ss-nav" id="ss-site-nav" aria-label="qblur pages"><a href="./">Home</a><a href="./editor.html" title="Apply and chain filters, tweak sliders, mask or draw on your photo, and export">Editor</a><a href="./filters.html" title="Write your own image filters with math, add sliders, and share them as a link">Filters</a><a href="./avatar/" title="Turn any photo into a styled profile picture with a blurred, replaced, or removed background">Profile picture</a><a href="./move/" title="Animate a photo with waves, ripples, zoom, or glitch effects and export as GIF or video">Make it move</a><a href="./text/" title="Style text as an image with gold, chrome, fire, photo fills, or custom math formulas">Fancy text</a><a href="./guide.html" title="How to write custom filters">Guide</a><a href="./library.html" title="Add qblur filters to your own site with a single CDN script">On your site</a></nav></section>
+  <footer class="ss-cell ss-p4 ss-frame-foot ss-desktop-only" role="contentinfo">
+    <p><b>Made with <a href="https://mathzetta.com/">MathZetta</a></b> — every filter here is math it reads.</p>
+    <p class="ss-family"><a href="https://mathzetta.com/" title="Parse math in any notation and convert it to LaTeX, code, speech, and more.">MathZetta</a><a href="https://inlinemath.com/" title="Render math with plain HTML and CSS — every part clickable, styleable, and animatable.">Inline Math</a><a href="https://tabdn.com/" title="Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.">tabdn</a><a href="https://calculusvideos.com/" title="Any derivative, integral, limit or equation worked out step by step, as a narrated video.">Calculus Videos</a></p>
+    <p class="ss-family"><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a></p>
+  </footer>
+</aside>
+<main id="main" tabindex="-1" class="ss-main">
 <article class="ss-cell qb-doc">
 <p><a href="editor.html">← the editor</a></p>
 <h1 id="privacy">Privacy</h1>
-<p>Last updated: November 3, 2026</p>
-<p>Triplelog, LLC ("we", "us") runs qblur at qblur.com. qblur is built so that we learn as little about you as possible: there are no accounts, and your pictures never leave your device. Questions: rwilcox@mathzetta.com.</p>
+<p>Last updated: December 21, 2026</p>
+<p>Triplelog, LLC ("we", "us") runs qblur at qblur.com. qblur is built so that we learn as little about you as possible: there are no accounts, and your pictures never leave your device. Questions: <a href="mailto:rwilcox@mathzetta.com">rwilcox@mathzetta.com</a>.</p>
 <h2 id="your-pictures-stay-on-your-device">Your pictures stay on your device</h2>
 <p>Every photo, video or GIF you open in the editor or the small apps (profile picture, make it move, fancy text) is read and filtered <strong>in your browser</strong>. It is not uploaded to us or to anyone else. The same goes for the selection tools: "find objects" runs its neural network (MobileSAM) in your browser, from a file our site serves; what it sees is never sent anywhere. What you download is made on your device too.</p>
 <h2 id="what-is-stored-on-your-device">What is stored on your device</h2>
 <p>The site keeps a few things in your browser's local storage, so they are there next time. They stay on your device; we never receive them. Clearing the site's data in your browser removes them.</p>
 <ul><li>filters you save in the editor ("Your saved filters");</li><li>your choices: which panels are open, and which object model to use.</li></ul>
-<p>There are <strong>no cookies</strong> and <strong>no analytics or advertising</strong> on qblur.</p>
+<p>There are <strong>no cookies</strong> and <strong>no advertising</strong> on qblur. Visits are counted by Cloudflare Web Analytics (below), which sets no cookies, stores nothing on your device and doesn't follow you from site to site.</p>
 <h2 id="share-links">Share links</h2>
 <p>A link you copy carries the filter itself after the <code>#</code> in the address. Browsers don't send that part to the server, so when someone opens your link, the filter goes from the link to their browser, not through us. A link carries the filter, never the picture.</p>
 <h2 id="who-else-is-involved">Who else is involved</h2>
 <div class="scroll" tabindex="0"><table>
 <tr><th>Service</th><th>Why</th><th>What they receive</th></tr>
-<tr><td>Cloudflare (Cloudflare Pages)</td><td>serves the site's files</td><td>the standard information any web request carries — your IP address, browser type, the address requested, the time — kept in their logs under their own policy</td></tr>
+<tr><td>Cloudflare</td><td>serves the site's files</td><td>the standard information any web request carries — your IP address, browser type, the address requested, the time — kept in their logs under their own policy</td></tr>
 <tr><td>jsDelivr (<code>cdn.jsdelivr.net</code>)</td><td>the math libraries the pages run on (MathZetta and Inline Math)</td><td>the same request information, when your browser fetches them</td></tr>
-<tr><td>Google Fonts (<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>)</td><td>the site's typefaces, and the fonts you pick for text</td><td>the same request information, when your browser fetches a font</td></tr>
+<tr><td>Cloudflare Web Analytics (<code>static.cloudflareinsights.com</code>)</td><td>counts visits to qblur's pages and measures how fast they load</td><td>from a small script on each page: the page's address, the page that linked to it, your browser, system and kind of device, your country (worked out from your address, which is not kept) and loading times. Nothing about your pictures or filters</td></tr>
+<tr><td>Google Fonts (<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>)</td><td>the lettering on the Fancy text page, and the fonts you pick for text on a picture</td><td>the same request information, when your browser fetches a font</td></tr>
 <tr><td>A font address you type in</td><td>text in that font</td><td>the same request information, from that address's owner</td></tr>
 </table></div>
 <p>The sample photos' credits link to Unsplash and Pexels; those sites see you only if you follow a link. We don't sell or share information about you, and we hold none to sell.</p>
 <h2 id="children">Children</h2>
 <p>qblur collects no personal information from anyone, children included. If you believe otherwise, contact us and we'll look into it.</p>
 <h2 id="your-rights">Your rights</h2>
-<p>Depending on where you live (for example under the GDPR in the EU and UK, or the CCPA in California), you may have rights to access, correct or delete data about you. Since we hold none beyond what our hosting provider logs, the most useful step is usually to clear the site's data in your browser. For anything else, contact rwilcox@mathzetta.com; we'll answer within 30 days. You can also complain to your local data protection authority.</p>
+<p>Depending on where you live (for example under the GDPR in the EU and UK, or the CCPA in California), you may have rights to access, correct or delete data about you. Since we hold none beyond what our hosting provider logs, the most useful step is usually to clear the site's data in your browser. For anything else, contact <a href="mailto:rwilcox@mathzetta.com">rwilcox@mathzetta.com</a>; we'll answer within 30 days. You can also complain to your local data protection authority.</p>
 <h2 id="changes">Changes</h2>
 <p>We'll update this page when the site's practices change, and the date above.</p>
 <h2 id="contact">Contact</h2>
-<p>Triplelog, LLC · rwilcox@mathzetta.com</p>
+<p>Triplelog, LLC · <a href="mailto:rwilcox@mathzetta.com">rwilcox@mathzetta.com</a></p>
 </article>
 </main>
-<script type="module">
-import { mountShell } from './shell.js';
-mountShell({ page: 'privacy', base: './' });
-</script>
+<footer class="ss-cell ss-p4 ss-frame-foot ss-phone-only" role="contentinfo">
+    <p><b>Made with <a href="https://mathzetta.com/">MathZetta</a></b> — every filter here is math it reads.</p>
+    <p class="ss-family"><a href="https://mathzetta.com/" title="Parse math in any notation and convert it to LaTeX, code, speech, and more.">MathZetta</a><a href="https://inlinemath.com/" title="Render math with plain HTML and CSS — every part clickable, styleable, and animatable.">Inline Math</a><a href="https://tabdn.com/" title="Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.">tabdn</a><a href="https://calculusvideos.com/" title="Any derivative, integral, limit or equation worked out step by step, as a narrated video.">Calculus Videos</a></p>
+    <p class="ss-family"><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a></p>
+  </footer>
+</div>
 <script src="shioh.js" defer></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Editor — qblur</title>
+<title>Editor · qblur</title>
 <meta name="description" content="The qblur editor: put image filters on your photos, videos and GIFs — pick one, chain them, tune their knobs on a large preview, select and draw on the picture, then download the result or share the filter as a link. Runs in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="The qblur editor: image filters written as math">
@@ -24,12 +24,10 @@
     "@mediapipe/tasks-vision": "/node_modules/@mediapipe/tasks-vision/vision_bundle.mjs"
 } }
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <script>document.documentElement.classList.add('ss-js')</script>
 <link rel="stylesheet" href="/node_modules/@mathzetta/inlinemath/inlinemath.css">
 <link rel="stylesheet" href="shioh-style.css">
+<link rel="stylesheet" href="/node_modules/mathzetta-sites/src/shioh-frame.css">
 <link rel="stylesheet" href="site-theme.css">
 <style>
   /* the family's palette (mathzetta-sites/src/site.css, loaded first), under this page's own names */
@@ -62,6 +60,9 @@
   }
   .stage-bar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .6rem; }
   .stage-bar .spacer { flex: 1; }
+  .stage-size { display: flex; gap: .5rem; align-items: center; }      /* these two wrap together */
+  .history button:disabled { color: var(--muted); background: var(--soft); border-color: var(--line); cursor: default; }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* said to a screen reader */
   .stage-bar select { font: .85rem system-ui, sans-serif; padding: .2rem; }
   .seg { display: inline-flex; }
   .seg button { border-radius: 0; margin-left: -1px; }
@@ -72,6 +73,18 @@
   .frames { display: flex; gap: 16px; justify-content: center; align-items: flex-start; margin-bottom: .5rem; }
   .frames.stacked { flex-direction: column; align-items: center; }
   .frames .frame { width: var(--frame-w, auto); flex: none; margin: 0; }
+  /* until app.js has measured them (it puts --frame-w on #frames and a view-… class on the body): about the size and
+     the arrangement they will get, and room for what else it fills in, so the page doesn't move under the reader */
+  .frames:not([style]) { --frame-w: calc(50% - 9px); }
+  #photo[hidden] { display: inline-block !important; visibility: hidden; width: 201px; }
+  body:not([class*="view-"])[data-mode="use"] #steps { min-height: 329px; }
+  @media (max-width: 1179px) {
+    .frames:not([style]) { --frame-w: min(100% - 1px, 93.3vh); flex-direction: column; align-items: center; }
+  }
+  @media (max-width: 700px) { body:not([class*="view-"]) #input { display: none; } }
+  @media (min-width: 1180px) and (min-height: 760px) {
+    body[data-mode="write"] .frames:not([style]) { --frame-w: min(100% - 1px, (100vh - 340px) * .667); flex-direction: column; align-items: center; }
+  }
   .frames .frame > canvas:not([hidden]) { width: 100%; height: auto; box-sizing: border-box; }
   body.view-result #input, body.view-original #output:not(.pip) { display: none; }
   /* expanded: the stage over the whole window, the pictures as large as it allows */
@@ -283,10 +296,17 @@
         <button type="button" id="view-both" aria-pressed="true" title="the original and the result, side by side when they fit">Both</button>
         <button type="button" id="view-original" aria-pressed="false" title="the original alone: what you select, draw and place things on">Original</button>
       </div>
+      <div class="seg history" role="group" aria-label="Undo and redo">
+        <button type="button" id="undo" aria-keyshortcuts="Meta+Z Control+Z" disabled>Undo</button>
+        <button type="button" id="redo" aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z Control+Y" disabled>Redo</button>
+      </div>
+      <span id="history-said" class="unseen" role="status"></span>
       <span class="spacer"></span>
-      <label class="hint" title="how many pixels the preview is drawn with: sharper costs speed (downloads are always the picture's full size). Changing it clears a selection.">preview
+      <div class="stage-size">
+      <label class="hint" title="how many pixels the preview is drawn with: sharper costs speed (downloads are always the picture's full size)">preview
         <select id="preview-size"><option value="480">fast</option><option value="960">sharp</option><option value="1440">sharpest</option></select></label>
       <button type="button" id="expand" aria-pressed="false" title="the pictures over the whole window (Esc closes)">⤢ Expand</button>
+      </div>
     </div>
     <div id="frames" class="frames">
       <div id="input" class="frame original">
@@ -477,8 +497,8 @@
 </main>
 <script type="module" src="app.js"></script>
 <script type="module">
-import { mountShell } from './shell.js';
-mountShell({ page: 'editor', base: './', wide: true });
+import { mountChrome } from '/node_modules/mathzetta-sites/src/chrome.js';
+mountChrome({ site: 'qblur', page: 'editor', base: './', wide: true, bare: true });
 </script>
 <script src="shioh.js" defer></script>
 </body>

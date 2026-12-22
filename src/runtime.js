@@ -35,6 +35,8 @@ export function createFilterRunner(gl, compiled, options = {}) {
     }
     /** The key a pass's picture is bound under (a graphic's own key; a picture's name). */
     const bound = (pass, name) => (pass.bind && Object.hasOwn(pass.bind, name) ? pass.bind[name] : name);
+    /** What the shader calls a knob or a picture: its own name, but for the few GLSL refuses (glsl-names.js). */
+    const called = (pass, name) => (pass.glslNames && Object.hasOwn(pass.glslNames, name) ? pass.glslNames[name] : name);
     const locations = programs.map(() => new Map());
     const location = (i, name) => {
         if (!locations[i].has(name)) locations[i].set(name, gl.getUniformLocation(programs[i], name));
@@ -157,20 +159,20 @@ export function createFilterRunner(gl, compiled, options = {}) {
                 pass.images.forEach((name, k) => {
                     gl.activeTexture(gl.TEXTURE2 + k);
                     gl.bindTexture(gl.TEXTURE_2D, name === 'source' ? source.texture : (pictures.get(bound(pass, name)) ?? (pass.graphics?.[name] ? clear : blank)));
-                    gl.uniform1i(location(i, `mz_img_${name}`), 2 + k);
+                    gl.uniform1i(location(i, `mz_img_${called(pass, name)}`), 2 + k);
                     if (!pass.placements[name]) return;                              // source, selection: the frame's size, no placement
                     const size = sizes.get(bound(pass, name)) ?? [1, 1];
                     const place = pass.placements[name];
-                    gl.uniform2f(location(i, `mz_size_${name}`), size[0], size[1]);
-                    gl.uniform4f(location(i, `mz_place_${name}`), Number(place.zoom), Number(place.x), Number(place.y), Number(place.angle));
+                    gl.uniform2f(location(i, `mz_size_${called(pass, name)}`), size[0], size[1]);
+                    gl.uniform4f(location(i, `mz_place_${called(pass, name)}`), Number(place.zoom), Number(place.x), Number(place.y), Number(place.angle));
                 });
                 gl.uniform2f(location(i, 'resolution'), width, height);
                 gl.uniform1f(location(i, 't'), t);
                 gl.uniform1f(location(i, 'mz_opacity'), pass.opacity);
                 for (const [name, param] of Object.entries(pass.params)) {
                     const value = pass.values[name];
-                    if (param.type === 'color') gl.uniform3fv(location(i, name), value.map(Number));
-                    else gl.uniform1f(location(i, name), Number(value));
+                    if (param.type === 'color') gl.uniform3fv(location(i, called(pass, name)), value.map(Number));
+                    else gl.uniform1f(location(i, called(pass, name)), Number(value));
                 }
                 gl.drawArrays(gl.TRIANGLES, 0, 3);
                 if (pass.blendKept) kept.pop();

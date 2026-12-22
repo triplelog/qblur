@@ -3,18 +3,21 @@
  * colors, output size, a crop dragged on the picture, a background for
  * JPEG, and Download.
  *
- *   const exporter = setupExport({ $, renderFrame, media, download, outputCanvas, canCrop });   // canCrop: may a drag on the result crop now?
+ *   const exporter = setupExport({ $, renderFrame, media, drawn, download, outputCanvas, canCrop, onChange });   // canCrop: may a drag on the result crop now? onChange: the crop or an option is another one
  *   exporter.produce('png8')  → { blob, width, height, note }
  *
  * `renderFrame(width, height)` draws the filter on the picture at that size
- * and returns a 2D canvas; everything here works on that canvas.
+ * and returns a 2D canvas; everything here works on that canvas. `drawn()` is a number that changes
+ * whenever the result does (a knob, an opacity, t, the picture): the canvas is kept while it stays the same.
  */
 import { encodePng, colorCount } from './png.js';
 
 const LIMIT = 4096;
 const ASPECTS = { free: 0, '1:1': 1, '4:3': 4 / 3, '3:2': 3 / 2, '16:9': 16 / 9, '9:16': 9 / 16 };
 
-export function setupExport({ $, renderFrame, media, download, outputCanvas, noDownload, canCrop = () => true }) {
+const VALUES = ['format', 'quality', 'colors', 'bg', 'preset', 'width', 'height'], CHECKS = ['dither', 'lock'];      // the options: export-<name>
+
+export function setupExport({ $, renderFrame, media, drawn, download, outputCanvas, noDownload, canCrop = () => true, onChange = () => {} }) {
     const state = { crop: null, aspect: 0 };          // crop: { x, y, w, h } as fractions of the frame
     let webp = null;                                   // does canvas.toBlob know WebP? found out once
     let estimates = null;                              // { key, sizes }
@@ -23,7 +26,7 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
     function frameSize() {
         const m = media();
         const scale = Math.min(1, LIMIT / m.width, LIMIT / m.height);
-        return [Math.round(m.width * scale), Math.round(m.height * scale)];
+        return [Math.max(1, Math.round(m.width * scale)), Math.max(1, Math.round(m.height * scale))];
     }
     function sizeFromPreset() {
         const [fw, fh] = frameSize();
@@ -56,6 +59,9 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
         const out = c ? [Math.max(1, Math.round(c.w * w)), Math.max(1, Math.round(c.h * h))] : [w, h];
         $('export-out').textContent = `${out[0]} × ${out[1]} px${c ? ' (cropped)' : ''}`;
         for (const [key, v] of Object.entries(c ? { x: c.x * w, y: c.y * h, w: c.w * w, h: c.h * h } : { x: 0, y: 0, w, h })) $(`crop-${key}`).value = Math.round(v);
+        forgetSizes();
+    }
+    function forgetSizes() {
         estimates = null;
         $('export-sizes').textContent = '';
     }
@@ -71,6 +77,7 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
         state.crop = crop && crop.w > 0.005 && crop.h > 0.005 ? crop : null;
         showCrop();
         showOutput();
+        onChange();
     }
     function cropFromNumbers() {
         const [w, h] = outputSize();
@@ -100,7 +107,8 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
         showCrop();
     });
     frame.addEventListener('pointerup', (e) => { if (!dragFrom) return; dragFrom = null; frame.releasePointerCapture(e.pointerId); setCrop(state.crop); });
-    $('crop-aspect').addEventListener('change', () => { state.aspect = ASPECTS[$('crop-aspect').value] ?? 0; });
+    const shapeCrop = () => { state.aspect = ASPECTS[$('crop-aspect').value] ?? 0; };
+    $('crop-aspect').addEventListener('change', shapeCrop);
     $('crop-clear').onclick = () => setCrop(null);
     for (const k of ['x', 'y', 'w', 'h']) $(`crop-${k}`).addEventListener('change', cropFromNumbers);
 
@@ -115,11 +123,11 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
         return webp;
     }
 
-    /** The filtered, cropped picture at the output size, as a 2D canvas (rendered once per settings). */
+    /** The filtered, cropped picture at the output size, as a 2D canvas (rendered once until the result or these settings change). */
     let rendered = null;
     async function picture() {
         const [w, h] = outputSize();
-        const key = JSON.stringify([w, h, state.crop, media().kind, media().width, $('export-t')?.value]);
+        const key = JSON.stringify([w, h, state.crop, drawn()]);
         if (rendered && rendered.key === key) return rendered.canvas;
         const full = await renderFrame(w, h);
         let canvas = full;
@@ -160,26 +168,24 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
         return { blob: await toBlob(canvas, 'image/png'), ext: 'png', note: 'PNG' };
     }
 
-    /** Every format's size, for the panel; the picture is rendered once. */
-    async function estimate() {
-        const canvas = await picture();
-        const key = JSON.stringify([rendered.key, $('export-quality').value, $('export-colors').value, $('export-dither').checked, $('export-bg').value]);
-        if (estimates && estimates.key === key) return estimates.sizes;
+    /** Every format's size, for the panel. */
+    async function estimate(canvas) {
+        const key = JSON.stringify([$('export-quality').value, $('export-colors').value, $('export-dither').checked, $('export-bg').value]);
+        if (estimates && estimates.canvas === canvas && estimates.key === key) return estimates.sizes;
         const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
         const sizes = { colors: colorCount(data) };
         for (const format of ['png', 'png8', 'jpeg', 'webp']) {
             try { const r = await encode(canvas, format); sizes[format] = { bytes: r.blob.size, note: r.note }; } catch { sizes[format] = null; }
             await new Promise((r) => setTimeout(r, 0));
         }
-        estimates = { key, sizes };
+        estimates = { canvas, key, sizes };
         return sizes;
     }
 
     /** Auto: lossless when the picture has few colors or transparency, otherwise the smaller of JPEG and WebP. */
-    async function chooseAuto() {
-        const sizes = await estimate();
+    async function chooseAuto(canvas) {
+        const sizes = await estimate(canvas);
         if (sizes.colors <= 256) return 'png';                               // encodePng('auto') indexes it
-        const canvas = await picture();
         const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
         let transparent = false;
         for (let i = 3; i < data.length; i += 4) if (data[i] < 255) { transparent = true; break; }
@@ -189,8 +195,8 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
     }
 
     async function produce(format = $('export-format').value) {
-        const chosen = format === 'auto' ? await chooseAuto() : format;
-        const canvas = await picture();
+        const canvas = await picture();                                       // one frame, whichever format it turns out to be: t may be moving
+        const chosen = format === 'auto' ? await chooseAuto(canvas) : format;
         const r = await encode(canvas, chosen);
         return { ...r, format: chosen, width: canvas.width, height: canvas.height };
     }
@@ -199,8 +205,9 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
     async function showEstimates() {
         $('export-sizes').textContent = 'Estimating…';
         try {
-            const sizes = await estimate();
-            const auto = await chooseAuto();
+            const canvas = await picture();
+            const sizes = await estimate(canvas);
+            const auto = await chooseAuto(canvas);
             const parts = [];
             for (const [format, label] of [['png', 'PNG'], ['png8', 'PNG palette'], ['jpeg', 'JPEG'], ['webp', 'WebP']]) {
                 if (sizes[format]) parts.push(`${label} ${kb(sizes[format].bytes)}${format === auto ? ' ←' : ''}`);
@@ -230,18 +237,36 @@ export function setupExport({ $, renderFrame, media, download, outputCanvas, noD
         $('export-bg-row').hidden = !(f === 'jpeg' || f === 'auto');
     }
     $('export-format').addEventListener('change', showControls);
-    $('export-quality').addEventListener('input', () => { $('export-quality-val').textContent = Math.round($('export-quality').value * 100); estimates = null; $('export-sizes').textContent = ''; });
-    for (const id of ['export-colors', 'export-dither', 'export-bg']) $(id).addEventListener('change', () => { estimates = null; $('export-sizes').textContent = ''; });
+    const showQuality = () => { $('export-quality-val').textContent = Math.round($('export-quality').value * 100); };
+    $('export-quality').addEventListener('input', () => { showQuality(); forgetSizes(); });
+    for (const id of ['export-colors', 'export-dither', 'export-bg']) $(id).addEventListener('change', forgetSizes);
     $('export-preset').addEventListener('change', sizeFromPreset);
     $('export-width').addEventListener('change', () => { $('export-preset').value = 'custom'; keepShape('width'); showOutput(); });
     $('export-height').addEventListener('change', () => { $('export-preset').value = 'custom'; keepShape('height'); showOutput(); });
     $('export-estimate').onclick = showEstimates;
     $('export-download').onclick = save;
     showControls();
+    // (on the panel, so after each control's own listener)
+    for (const type of ['input', 'change']) $('export').addEventListener(type, onChange);
+
+    /** The crop and the options, for undo; restore() puts them back. */
+    const snapshot = () => ({ crop: state.crop, shape: $('crop-aspect').value,
+        ...Object.fromEntries(VALUES.map((k) => [k, $(`export-${k}`).value])), ...Object.fromEntries(CHECKS.map((k) => [k, $(`export-${k}`).checked])) });
+    function restore(kept) {
+        for (const k of VALUES) $(`export-${k}`).value = kept[k];
+        for (const k of CHECKS) $(`export-${k}`).checked = kept[k];
+        $('crop-aspect').value = kept.shape;
+        shapeCrop();
+        showQuality();
+        showControls();
+        setCrop(kept.crop && { ...kept.crop });
+    }
 
     return {
-        state, produce, estimate, setCrop, outputSize, save,
+        state, snapshot, restore, produce, estimate: async () => estimate(await picture()), setCrop, outputSize, save,
         /** The picture changed (a new file, a frame): sizes follow it. */
-        pictureChanged() { rendered = null; estimates = null; sizeFromPreset(); showCrop(); },
+        pictureChanged() { rendered = null; sizeFromPreset(); showCrop(); },
+        /** The filter changed: the sizes shown were for what it was. */
+        filterChanged: forgetSizes,
     };
 }

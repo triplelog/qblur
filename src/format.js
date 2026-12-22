@@ -35,6 +35,7 @@
 import { filterShader } from 'mathzetta/glsl';
 import { FILTER_NAMES, PLACES, COLOR_SPACES } from 'mathzetta/glsl';
 import { normalizeGraphic, shadowLayerNames, MAX_SHADOW_LAYERS } from './graphics.js';
+import { shaderNames, renameIn } from './glsl-names.js';
 
 export const FILTER_FORMAT = 'mathzetta-filter/1';
 
@@ -476,8 +477,10 @@ function makePass(filter, settings, opacity, path, version) {
     const params = filter.params ?? {};
     const values = {};
     for (const [name, param] of Object.entries(params)) {
-        if (!Object.hasOwn(settings, name)) values[name] = param.default;
-        else values[name] = param.type === 'color' ? settings[name].map(Number) : Number(settings[name]);
+        const value = Object.hasOwn(settings, name) ? settings[name] : param.default;
+        // (a chain's setting for a name that two of its filters have, one a number and one a color, is for the first: the other keeps its default)
+        if (param.type === 'color') values[name] = (isColor(value) ? value : param.default).map(Number);
+        else values[name] = Number.isFinite(Number(value)) ? Number(value) : param.default;
     }
     const placements = {};
     for (const [name, spec] of Object.entries(filter.images ?? {})) {
@@ -494,13 +497,15 @@ function makePass(filter, settings, opacity, path, version) {
             placements[layer] = { ...PLACEMENT, place: 'stretch' };
         });
     }
-    const fragment = shaderFor(filter, version, placements);
+    const { fragment, glslNames } = shaderFor(filter, version, placements);
     const images = Object.keys(placements);
     if (fragment.includes('uniform sampler2D mz_img_source;')) images.push('source');
     if (fragment.includes('uniform sampler2D mz_img_selection;')) images.push('selection');
     if (fragment.includes('uniform sampler2D mz_img_away;')) images.push('away');      // `away`: the runners make it from the selection
     // `color` is the filter's own expression(s): the CPU runner compiles that, the GPU runner the fragment shader.
-    return { name: filter.name ?? '', author: filter.author ?? '', path, color: filter.color, space: filter._space ?? 'srgb', fragment, params, values, opacity, images, placements, graphics, keepInput: 0, blendKept: false };
+    const pass = { name: filter.name ?? '', author: filter.author ?? '', path, color: filter.color, space: filter._space ?? 'srgb', fragment, params, values, opacity, images, placements, graphics, keepInput: 0, blendKept: false };
+    if (glslNames) pass.glslNames = glslNames;                   // names GLSL refuses, and what the shader calls them
+    return pass;
 }
 
 function shaderFor(filter, version, placements = null) {
@@ -515,7 +520,14 @@ function shaderFor(filter, version, placements = null) {
         const layers = placements ? Object.keys(placements).filter((k) => /_shadow\d+$/.test(k) && k.startsWith(`${name}_shadow`)) : shadowLayerNames(name, spec);
         for (const layer of layers) images[layer] = { place: 'stretch' };
     }
-    return filterShader(filter.color, { version, uniforms, values: Object.keys(params), images, blend: true, space: filter._space ?? filter.space?.in ?? 'srgb' });
+    const shader = (color, names) => {
+        const called = (all) => (names ? Object.fromEntries(Object.entries(all).map(([name, v]) => [names[name] ?? name, v])) : all);
+        const values = Object.keys(called(params));
+        return filterShader(color, { version, uniforms: called(uniforms), values, images: called(images), blend: true, space: filter._space ?? filter.space?.in ?? 'srgb' });
+    };
+    const fragment = shader(filter.color);
+    const glslNames = shaderNames([...Object.keys(uniforms), ...Object.keys(images)], version, fragment);
+    return glslNames ? { fragment: shader(renameIn(filter.color, glslNames), glslNames), glslNames } : { fragment };
 }
 
 /** Mixes the pass before it (`image`) over the input a chain started from (`base`). */

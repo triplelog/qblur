@@ -3,7 +3,7 @@
  * wheel), picked by clicking the photo; one filter with knobs, so clicking and sliding never
  * recompile. Saved at the photo's own size (up to 2048 on the long side).
  */
-import { createView, openFile, loadPicture, samplePhotos, showCredit, download, yourFilterPicker } from '../kit.js';
+import { createView, openFile, loadPicture, samplePhotos, showCredit, download, yourFilterPicker, turns } from '../kit.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX = 2048;
@@ -99,16 +99,27 @@ async function usePicture(canvas, credit = '', hues = []) {
 $('frame').addEventListener('click', pick);
 for (const id of ['range', 'dull', 'fade']) $(id).oninput = render;
 $('fade').addEventListener('input', () => $('fade').setAttribute('aria-valuetext', Number($('fade').value) ? `${Math.round($('fade').value * 100)}% of the color` : 'gray'));
+const choosing = turns();                                // (a photo still loading when another is chosen doesn't replace it)
 $('file').onchange = async () => {
-  try { await usePicture(await openFile($('file').files[0], MAX)); $('sample').value = ''; status('Now click a color to keep.'); }
-  catch (e) { status(e.message, true); }
+  const mine = choosing();
+  try {
+    const picture = await openFile($('file').files[0], MAX);
+    if (!mine()) return;
+    await usePicture(picture);
+    $('sample').value = '';
+    status('Now click a color to keep.');
+  } catch (e) { if (mine()) status(e.message, true); }
+};
+const useSample = async (p, hues) => {
+  const mine = choosing();
+  try {
+    const picture = await loadPicture(p.url, MAX);
+    if (mine()) await usePicture(picture, p.credit, hues);
+  } catch { if (mine()) status(`Could not load "${p.title || p.file}": choose another photo, or one of yours.`, true); }
 };
 const samples = await samplePhotos();
 $('sample').append(new Option('a sample photo', ''), ...samples.map((p, i) => new Option(p.title || p.file, String(i))));
-$('sample').onchange = async () => {
-  const p = samples[Number($('sample').value)];
-  if (p) await usePicture(await loadPicture(p.url, MAX), p.credit);
-};
+$('sample').onchange = () => { const p = samples[$('sample').value]; if (p) return useSample(p); };
 $('download').onclick = async () => {
   if (!state.picture) return;
   render();
@@ -119,6 +130,6 @@ $('download').onclick = async () => {
 
 // start on the red umbrella, with red kept
 const first = Math.max(0, samples.findIndex((p) => /umbrella/i.test(p.title || p.file)));
-if (samples[first]) { $('sample').value = String(first); await usePicture(await loadPicture(samples[first].url, MAX), samples[first].credit, [{ h: 0.99, rgb: [200, 30, 40], sat: 0.85 }]); }
+if (samples[first]) { $('sample').value = String(first); await useSample(samples[first], [{ h: 0.99, rgb: [200, 30, 40], sat: 0.85 }]); }
 
 window.qblurApp = { state, get view() { return view; }, render, pick };      // for tools/check.mjs

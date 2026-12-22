@@ -1,6 +1,6 @@
 {
   "name": "@mathzetta/qblur",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Shareable image filters written as math: a JSON format with params, pictures and chains, compiled to WebGL shaders by MathZetta.",
   "type": "module",
   "main": "src/index.js",
@@ -64,7 +64,8 @@
     "check:nowebgl": "node tools/check.mjs --no-webgl",
     "prepublishOnly": "npm test && npm run build",
     "check:apps": "node tools/check-apps.mjs",
-    "check:docs": "node tools/check-docs.mjs"
+    "check:docs": "node tools/check-docs.mjs",
+    "test:browser": "node test/browser.mjs"
   },
   "peerDependencies": {
     "mathzetta": "^1.5.0"

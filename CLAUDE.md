@@ -42,7 +42,13 @@ npm run check:apps      # the small apps (profile picture, make it move, fancy t
   **Expand** (`body.stage-expanded`: the stage over the whole window, the rest inert, Esc closes), the tabs (the Download tab holds
   `#export` open, so a drag on the result crops only there; the tools' tab brings the original back), and `#preview-size` — the
   preview's own pixels: 480 × 360 "fast" (phones, the CPU), 960 × 720 "sharp" (the default with WebGL), 1440 × 1080; changing it
-  fits the picture again, which clears a selection. `?preview=480` fixes it: tools/check.mjs passes it, so the checks' pixels don't move.
+  fits the picture again and keeps the selection (`fitSelection`), but starts tracking over. `?preview=480` fixes it: tools/check.mjs passes it, so the checks' pixels don't move.
+  **Undo / redo** (`#undo`, `#redo`, Cmd/Ctrl+Z) on both pages: `demo/history.js` (no DOM; test/history.test.js) keeps the states.
+  In app.js `take()` is what a state is, `show()` puts one back, and everything that edits the filter, the photo, the selection,
+  the tracking, the crop or a download option must call `changed()`. One gesture is one step (`createRecorder`). What the page does
+  by itself (its first photo, a selection fitted to another size) is no step: `settle()`. Never write into a mask or a picture in
+  place: the states point at them. A new picture goes on screen through `showMedia()`, a step is known by `idOf(step)`, not by its
+  object, and the browser's own `history` is something else: ours is `past`.
   The Filter tab is one card: the steps (each folds away: name,
   math, its page of knobs and notes, opacity, "Save this step" / "Copy its link"), a rule, "Add a new filter" (math, the saved
   filters, the library — folded, a fold per group, a line per filter; the built-in filters have no author), a rule, the examples.
@@ -80,23 +86,23 @@ npm run check:apps      # the small apps (profile picture, make it move, fancy t
   this file; theme = its defaults: the Shioh pastels, navy accent, black background), `site-theme.css` (loaded after it: qblur's
   own layer — maps the family's `--mz-*` variables onto the style, so the pages' own CSS follows, and makes each part of a page
   a cell; pictures, code and wide tables on white) and `shioh.js` (the phone menu, `ssToast()`, `ssConfirm()`; loaded `defer`
-  AFTER the page's mountShell module, so the Menu button exists when it wires it up; plus the one-line `ss-js` script in
-  <head>). `demo/shell.js` (`mountShell({ page, base, wide })`; `wide`: the editor and the filters page, the sidebar a bar across the top and the footer cell at every width) builds the frame: the sidebar — a `.ss-navcell` (the logo, Menu
-  button, qblur's pages from mathzetta-sites' registry), then a `.ss-desktop-only` cell with "Made with MathZetta", the other
-  sites, Privacy · Terms — in place of the family's mountChrome (root CLAUDE.md rule 7 notes the exception); on phones a
-  `.ss-phone-only` footer cell at the end of <main> repeats the MathZetta link, privacy and terms (the audit needs that link at
-  390px). Copy confirmations are toasts (`ssToast`), not text in the page. Fonts: Montserrat and Open Sans from Google Fonts.
-  Muted text is too light on the raspberry cell (`.ss-p5`), which uses the full ink. The build copies all four to site/
-  (shell.js's registry import → ./mz/).
+  last in <body>; plus the one-line `ss-js` script in <head>). The frame — the sidebar with qblur's pages, "Made with MathZetta",
+  the other sites, Privacy · Terms; on phones a bar with a Menu button and a footer cell — is the family's `mountChrome`
+  (mathzetta-sites, the registry's `look: 'shioh'`), called with `bare: true` (qblur's controls are its own) and, on the editor
+  and the filters page, `wide: true` (the sidebar a bar across the top, the footer cell at every width). The build writes it into
+  each page's HTML (mathzetta-sites' `prerenderSite`). Copy confirmations are toasts (`ssToast`), not text in the page. Fonts:
+  Montserrat and Open Sans, served by the site (`mz/fonts/`). Muted text is too light on the raspberry cell (`.ss-p5`), which
+  uses the full ink. What a script fills in later (tiles, the pictures, the credit) keeps its room in CSS: the end of `apps.css`,
+  and the `.frames:not([style])` rules in editor.html.
 - Head tags: `head()` in tools/build.mjs gives every built page its canonical address, og:/twitter: tags with its card
   (`demo/share/<page>.jpg`, 1200 × 630) and the icons (`demo/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`), from the page's
   own <title> and description (the guide pages' descriptions are in build.mjs). It also adds schema.org JSON-LD (`schema`:
   `webApp()` for the editor and the apps, SoftwareSourceCode for library.html) and `LOAD_FAILED`, an inline script that shows a
-  "Reload" notice when a <script> fails to load (a module whose jsDelivr import fails fires "error" at its element). `preloads()`
-  crawls each bundle's CDN imports at build time and writes them as `<link rel="modulepreload">` after the import map. The site's
-  bundles are minified like dist/. Titles put the topic first ("Privacy — qblur"); the sitemap's `<lastmod>` is each page's last
+  "Reload" notice when a <script> fails to load (a module whose jsDelivr import fails fires "error" at its element). mathzetta-sites'
+  `preloadSite` follows each page's imports at build time and writes them as `<link rel="modulepreload">` after the import map. The site's
+  bundles are minified like dist/. Titles put the topic first ("Privacy · qblur"); the sitemap's `<lastmod>` is each page's last
   git change. On phones the editor's result floats in a corner (`#output.pip`, app.js) once scrolled past, so the knobs show their effect. `node tools/share-cards.mjs` remakes the cards
-  (each page's result, captured, with the logo). The icons and `demo/logo.png` (the sidebar's logo, shell.js) are the portfolio's
+  (each page's result, captured, with the logo). The icons and `demo/logo.png` (the home page's and the share cards' logo) are the portfolio's
   `branding/final/qblur`, copied unchanged — updating the branding is replacing them. `site/_headers` keeps models/, ort/, photos/ and share/ cached (Cloudflare Pages).
 - The guide on the site is docs/filters.md without its `<!-- dev -->…<!-- /dev -->` parts (`forSite` in tools/markdown.mjs):
   repo paths, npm scripts and the API stay on GitHub. Keep new developer-only paragraphs inside such markers.

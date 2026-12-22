@@ -2,14 +2,35 @@
  * The family's Shioh frame (this site's own rules, loaded after shioh-style.css, which is the Shioh
  * base copied unchanged from the shioh-style skill: update the look by replacing that file only).
  *
- * chrome.js mounts the frame for a site whose registry entry has look: 'shioh' (tabdn.com), in place
+ * chrome.js mounts the frame for a site whose registry entry has look: 'shioh' (all the public ones), in place
  * of the shared header and footer: a sticky sidebar (the wordmark and the site's pages in an
  * .ss-navcell, then a cell with "Made with MathZetta", the other sites, privacy and terms) beside the
  * page's own <main>, whose content becomes one cell, or several when the page marks its own
  * (.ss-cell). On phones the sidebar is a slim bar with a Menu button (shioh.js) and the "Made with"
  * cell is repeated after the page (.ss-phone-only). The theme is the Shioh default: the pastels,
  * navy, a black background, the wordmark.
+ *
+ * Two kinds of page load this file. A page with the family's controls (tabdn.com, Convert, the CAS
+ * rules: body.mz, site.css) also gets the rules for what is inside a cell, marked :where(.mz) below
+ * (:where adds no weight, so a page's own rule wins as before). A page with its own controls
+ * (mountChrome's `bare`: mathzetta.com, inlinemath.com, qblur.com) gets the frame only.
  * ================================================================================================= */
+
+/* the two typefaces, served from this folder (fonts/, SIL OFL 1.1): no request to a font service. Variable
+   weight, Latin; the math symbols Open Sans has come in a file of their own, fetched only when a page shows one */
+@font-face { font-family: 'Open Sans'; font-weight: 300 800; font-style: normal; font-display: swap; src: url(fonts/open-sans.woff2) format('woff2');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Open Sans'; font-weight: 300 800; font-style: normal; font-display: swap; src: url(fonts/open-sans-math.woff2) format('woff2');
+	unicode-range: U+0394, U+03B1-03B2, U+03B8, U+03BB-03BC, U+03C0, U+03C3, U+2070, U+2074-2079, U+2080-2089, U+2202, U+2211, U+221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265; }
+@font-face { font-family: 'Montserrat'; font-weight: 100 900; font-style: normal; font-display: swap; src: url(fonts/montserrat.woff2) format('woff2');
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* until they arrive: Arial stretched to the same widths and line height, so the text doesn't move when they do */
+@font-face { font-family: 'Open Sans Fallback'; src: local('Arial'), local('Liberation Sans'); size-adjust: 105.7%; ascent-override: 101.1%; descent-override: 27.7%; line-gap-override: 0%; }
+@font-face { font-family: 'Montserrat Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 111%; ascent-override: 87.2%; descent-override: 22.6%; line-gap-override: 0%; }
+:root {
+	--ss-font-head: 'Montserrat', 'Montserrat Fallback', 'Open Sans', system-ui, sans-serif;
+	--ss-font-body: 'Open Sans', 'Open Sans Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
 
 /* raspberry is the darkest cell: small muted text there is drawn in the ink */
 .ss-p5 { --ss-muted: var(--ss-ink); }
@@ -23,33 +44,36 @@ body.ss .ss-main:focus { outline: none; }
 .ss-family a, .ss-nav a { text-decoration: none !important; }
 .ss-family a { background: var(--ss-panel); border: var(--ss-chip-border); border-radius: var(--ss-chip-radius); padding: 2px 9px; font-size: 13.5px; color: var(--ss-ink); }
 .ss-family a:hover { background: var(--ss-panel-strong); }
+/* the skip link (site.css has the same one; the frame's pages may not load it) */
+.ss .mz-skip { position: absolute; left: 8px; top: -100px; z-index: 1000; padding: 8px 14px; background: var(--ss-accent); color: #fff; border-radius: var(--ss-radius-sm); font: 600 14px/1.2 var(--ss-font-body); text-decoration: none; }
+.ss .mz-skip:focus { top: 8px; }
 /* the wordmark keeps the accent; the Menu button keeps the base's look over site.css's buttons */
 body.ss .ss-logo { color: var(--ss-accent); }
-/* a logo image (tabdn's): a little wider than the base's 170px; in the phone's slim bar, as tall as the wordmark was */
+/* a logo image: a little wider than the base's 170px; in the phone's slim bar, as tall as the wordmark was */
 body.ss .ss-logo img { max-width: 200px; display: block; margin: 0 auto; }
 @media (max-width: 860px) { body.ss .ss-navcell .ss-logo img { width: auto; height: 1.9rem; margin: 0; } }
 body.ss .ss-menu-btn { display: none; background: #fff; color: var(--ss-ink); border: 1px solid #222; border-radius: var(--ss-radius-sm); min-height: 36px; }
 @media (max-width: 860px) { .ss-js body.ss .ss-menu-btn { display: block; } }
 
 /* a page's own heading, at the top of its cell */
-body.ss .ss-main .ss-cell > h1:first-child,
-body.ss .ss-main .ss-cell > header:first-child h1 { font-family: var(--ss-font-head); font-weight: 700; font-size: 1.6rem; line-height: 1.25; margin: 0 0 0.8rem; padding-bottom: 0.35rem; border-bottom: 2px solid var(--ss-rule); }
-body.ss .ss-main .ss-cell h2 { font-family: var(--ss-font-head); }
-body.ss .ss-main .ss-cell > :is(h2, h3):first-child { margin-top: 0; }
+body.ss:where(.mz) .ss-main .ss-cell > h1:first-child,
+body.ss:where(.mz) .ss-main .ss-cell > header:first-child h1 { font-family: var(--ss-font-head); font-weight: 700; font-size: 1.6rem; line-height: 1.25; margin: 0 0 0.8rem; padding-bottom: 0.35rem; border-bottom: 2px solid var(--ss-rule); }
+body.ss:where(.mz) .ss-main .ss-cell h2 { font-family: var(--ss-font-head); }
+body.ss:where(.mz) .ss-main .ss-cell > :is(h2, h3):first-child { margin-top: 0; }
 
 /* the family's pieces inside a cell: translucent white on every pastel */
-.ss-cell .mz-card { background: var(--ss-panel); border-color: var(--ss-rule); color: var(--ss-ink); }
-.ss-cell .mz-card:hover { background: var(--ss-panel-strong); }
-.ss-cell .mz-card .mz-what, .ss-cell .lead, .ss-cell .muted { color: var(--ss-muted); }
+:where(.mz) .ss-cell .mz-card { background: var(--ss-panel); border-color: var(--ss-rule); color: var(--ss-ink); }
+:where(.mz) .ss-cell .mz-card:hover { background: var(--ss-panel-strong); }
+:where(.mz) .ss-cell .mz-card .mz-what, :where(.mz) .ss-cell .lead, :where(.mz) .ss-cell .muted { color: var(--ss-muted); }
 /* links in a cell are the ink, underlined (the base says so with :where(), which site.css's body.mz a would beat) */
-body.ss .ss-cell a:not(.ss-btn):not(.ss-logo) { color: inherit; text-underline-offset: 3px; }
+body.ss:where(.mz) .ss-cell a:not(.ss-btn):not(.ss-logo) { color: inherit; text-underline-offset: 3px; }
 /* text fields: the base's white boxes (again over site.css's body.mz controls) */
-body.ss .ss-cell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
+body.ss:where(.mz) .ss-cell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
 	background: #fff; color: var(--ss-ink); border: 1px solid rgb(34 34 34 / 0.35); border-radius: var(--ss-radius-sm); padding: 0.5rem; font: inherit;
 }
 /* inside a cell, the family's tokens (site.css) tuned to the pastels: muted text, links, buttons, states,
    and the base's slight rounding for site.css's buttons, selects, cards and code */
-.ss-cell {
+:where(.mz) .ss-cell {
 	--mz-muted: var(--ss-muted); --muted: var(--ss-muted);
 	--mz-accent: var(--ss-accent); --accent: var(--ss-accent); --mz-accent-soft: var(--ss-panel-strong); --accent-soft: var(--ss-panel-strong);
 	--mz-err: #4a0702; --err: #4a0702; --mz-ok: #022010; --ok: #022010; --mz-warn: #332100; --warn: #332100;   /* 4.5:1 on the darkest pastel too */
@@ -57,9 +81,11 @@ body.ss .ss-cell input:not([type='checkbox']):not([type='radio']):not([type='ran
 }
 /* the frame keeps its spacing whatever a page says about bare section, aside or main */
 .ss-shell .ss-sidebar > *, .ss-shell .ss-main > .ss-cell, .ss-shell > .ss-frame-foot { margin: 0; }
-/* a plain table in a cell (the legal pages' "who else is involved") */
-.ss-cell table.plain { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1rem; background: var(--ss-panel); border-radius: var(--ss-radius-sm); overflow: hidden; }
-.ss-cell table.plain th, .ss-cell table.plain td { text-align: left; vertical-align: top; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--ss-rule); }
+/* a plain table (the legal pages' "who else is involved", a list of options) */
+table.plain { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1rem; font-size: 0.9rem; background: var(--ss-panel); border-radius: var(--ss-radius-sm); overflow: hidden; }
+table.plain :is(th, td) { text-align: left; vertical-align: top; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--ss-rule); overflow-wrap: anywhere; }
+table.plain th { color: var(--ss-muted); font-weight: 600; }
+table.plain tr:last-child td { border-bottom: 0; }
 
 /* phones: the slim bar with its Menu (shioh-style.css), nav links big enough to tap, the "Made with"
    cell after the page (the sidebar's copy is .ss-desktop-only), and nothing wider than the screen */
@@ -67,8 +93,33 @@ body.ss .ss-cell input:not([type='checkbox']):not([type='radio']):not([type='ran
 	.ss-navcell .ss-nav a { padding: 0.6rem 0.7rem; }
 	.ss-frame-foot .ss-family a { padding: 5px 11px; }
 	/* an app page's own <main>, inside the cell (tabview's demo): less padding, so its table gets the width */
-	body.ss .ss-cell main { padding: 8px 8px 16px; }
-	body.ss .ss-main .ss-cell > h1:first-child,
-	body.ss .ss-main .ss-cell > header:first-child h1 { font-size: 1.35rem; }
+	body.ss:where(.mz) .ss-cell main { padding: 8px 8px 16px; }
+	body.ss:where(.mz) .ss-main .ss-cell > h1:first-child,
+	body.ss:where(.mz) .ss-main .ss-cell > header:first-child h1 { font-size: 1.35rem; }
 }
-@media (max-width: 600px) { .ss-cell table.plain, .ss-cell table.plain tbody, .ss-cell table.plain tr, .ss-cell table.plain td { display: block; } .ss-cell table.plain thead { display: none; } }
+/* …and a plain table reads as a list: each row's first cell is its heading, the others follow, after their
+   column's name where the row needs it (<td data-th="Default">) */
+@media (max-width: 600px) {
+	table.plain, table.plain :is(tbody, tr, td) { display: block; }
+	table.plain thead, table.plain td:empty { display: none; }
+	table.plain tr { padding: 0.5rem 0.7rem; }
+	table.plain tr + tr { border-top: 1px solid var(--ss-rule); }
+	table.plain td { padding: 0.1rem 0; border-bottom: 0; }
+	table.plain td:first-child { font-weight: 600; }
+	table.plain td[data-th]::before { content: attr(data-th) ": "; color: var(--ss-muted); }
+}
+
+/* wide pages (mountChrome's `wide`: qblur's editor and filters page): no sidebar column — the first cell is a
+   bar across the top, the logo and the pages in a row (the phone's Menu bar on phones), and the "Made with"
+   cell comes after the page at every width */
+body.ss-wide .ss-shell { grid-template-columns: minmax(0, 1fr); max-width: 2000px; }
+body.ss-wide .ss-sidebar { position: static; max-height: none; overflow: visible; }
+body.ss-wide .ss-sidebar > .ss-desktop-only { display: none; }
+body.ss-wide .ss-frame-foot.ss-phone-only { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; align-items: center; }
+@media (min-width: 861px) {
+	body.ss-wide .ss-navcell { display: flex; align-items: center; gap: 1.2rem; padding: .35rem .8rem; }
+	body.ss-wide .ss-navcell .ss-logo { margin: 0; padding: 0; background: none; flex: none; }
+	body.ss-wide .ss-navcell .ss-logo img { width: auto; height: 2.3rem; margin: 0; }
+	body.ss-wide .ss-navcell .ss-nav { flex-direction: row; flex-wrap: wrap; gap: .15rem; }
+	body.ss-wide .ss-navcell .ss-nav a { padding: .3rem .6rem; }
+}

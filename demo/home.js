@@ -6,7 +6,7 @@
  * the visitor's own picture — it never leaves the computer — and Download saves a photo's result.
  */
 import { filterToLink, compileCpuPass } from '@mathzetta/qblur';
-import { createView, loadPicture, openFile, download } from './kit.js';
+import { createView, loadPicture, openFile, download, canvasWithin, turns } from './kit.js';
 import { explain } from './help.js';
 
 const $ = (id) => document.getElementById(id);
@@ -94,8 +94,10 @@ function stopClip() {
     URL.revokeObjectURL(clip.src);
     clip = null;
 }
+const choosing = turns();                                  // (a file still loading when another is chosen doesn't replace it)
 async function useFile(file) {
     if (!file) return;
+    const mine = choosing();
     const box = $('error');
     let url = null;
     try {
@@ -104,10 +106,10 @@ async function useFile(file) {
             url = URL.createObjectURL(file);
             const v = Object.assign(document.createElement('video'), { src: url, muted: true, loop: true, playsInline: true });
             await new Promise((resolve, reject) => { v.onloadedmetadata = resolve; v.onerror = () => reject(new Error('That video can\'t be played here — try an MP4 or WebM.')); });
-            stopClip();
-            const s = Math.min(1, CLIP_MAX / Math.max(v.videoWidth, v.videoHeight));
-            clipCanvas = Object.assign(document.createElement('canvas'), { width: Math.round(v.videoWidth * s), height: Math.round(v.videoHeight * s) });
             await v.play();
+            if (!mine()) { v.pause(); URL.revokeObjectURL(url); return; }
+            stopClip();
+            clipCanvas = canvasWithin(v.videoWidth, v.videoHeight, CLIP_MAX);
             clip = v;
             url = null;                                  // the clip's now: stopClip revokes it
             clipCanvas.getContext('2d').drawImage(v, 0, 0, clipCanvas.width, clipCanvas.height);
@@ -115,6 +117,7 @@ async function useFile(file) {
             $('save').hidden = true;                     // a video's result is the editor's to record
         } else {
             const canvas = await openFile(file, OWN_MAX);
+            if (!mine()) return;
             stopClip();
             setPicture(canvas, canvas.width, canvas.height);
             $('save').hidden = false;
@@ -122,7 +125,7 @@ async function useFile(file) {
         $('credit').textContent = `Your ${clip ? 'video' : 'photo'}: it stays on your computer.`;
     } catch (e) {
         if (url) URL.revokeObjectURL(url);
-        box.textContent = e.message;
+        if (mine()) box.textContent = e.message;
     }
 }
 $('file').addEventListener('change', () => useFile($('file').files[0]));

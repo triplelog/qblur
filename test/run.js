@@ -2,6 +2,8 @@
 import { report, test, suite } from './harness.js';
 await import('./filters.test.js');
 await import('./knobs.test.js');
+await import('./settings.test.js');
+await import('./history.test.js');
 await import('./library.test.js');
 await import('./help.test.js');
 await import('./pages.test.js');

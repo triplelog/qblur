@@ -11,6 +11,6 @@ suite('the editor and the filters page', () => {
     test('each page says which it is', async () => {
         const editor = await read('demo/editor.html'), filters = await read('demo/filters.html');
         if (!editor.includes('data-mode="use"') || !filters.includes('<body class="still qb-editor" data-mode="write">')) throw new Error('data-mode');
-        if (!filters.includes("mountShell({ page: 'filters',")) throw new Error('the shell\'s page');
+        if (!filters.includes("mountChrome({ site: 'qblur', page: 'filters',")) throw new Error('the frame\'s page');
     });
 });

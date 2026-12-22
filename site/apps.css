@@ -69,3 +69,24 @@
 .app .more { font-size: .88rem; margin-top: 1.5rem; color: var(--mz-muted); }
 .app .frame::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 var(--ring-w, 0) var(--ring, transparent); pointer-events: none; }
 body { margin: 0; font: 15px/1.5 var(--mz-font); color: var(--mz-fg); background: var(--mz-bg); }
+
+/* Room kept for what the app writes in once its script has run, so the page doesn't move under the reader. The heights
+   are those of the finished tiles: rows of the choices each app has, by how many fit across (tiles above: 5.6rem, or 4.6rem
+   in the text app). A choice more or less moves things by one row at most. */
+.app .side > section, .app .parts > section { container-type: inline-size; }
+.app .frame:not(.round, .text):not(:has(> canvas:not(#path-overlay))) { aspect-ratio: 3 / 2; }
+.app .frame.text:empty { height: 22rem; }
+@media (max-width: 480px) { .app .frame.text:empty { height: 14.3rem; } }
+.app .credit:empty { min-height: 1.24rem; }
+#frame.round ~ .credit:empty { min-height: 4.95rem; }
+#samples:empty { width: 214px; height: 2.27rem; }
+#motions:empty { min-height: 157px; }
+@container (min-width: 383px) { #motions:empty { min-height: 116px; } }
+@container (min-width: 480px) { #motions:empty { min-height: 74px; } }
+.app .tiles.small:empty { min-height: 113px; }
+@container (min-width: 482px) { .app .tiles.small:empty { min-height: 72px; } }
+#styles:empty { min-height: calc(167cqi + 115px); }
+@container (min-width: 383px) { #styles:empty { min-height: calc(100cqi + 88px); } }
+@container (min-width: 480px) { #styles:empty { min-height: calc(60cqi + 63px); } }
+@container (min-width: 578px) { #styles:empty { min-height: calc(50cqi + 62px); } }
+#style-knobs:empty { min-height: 50px; }

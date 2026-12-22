@@ -33,6 +33,13 @@ pictures *Save as GIF* (at the preview size; a GIF plays through once with its o
 else gets 3 seconds) or *Record* (video). Effects measured in pixels — blur radii, `px` — stay the
 same number of pixels, so they look finer on a big picture.
 
+**Undo and redo.** The two buttons over the picture, or Cmd+Z and Shift+Cmd+Z (Ctrl+Z and Ctrl+Y), on both pages. They take
+back anything you did to the filter (a step added, moved, turned off or removed, a knob, a word, a stroke), the selection, the
+crop and the download options, and they bring back the picture you had before another one. A drag of a slider is one step, a
+stroke is one step, and so is what you type in a box; while you are typing, Cmd+Z is the text box's own. The last 100 steps are
+kept, fewer when they need several very large photos or GIFs, and until you leave or reload the page. Saved filters are not part
+of it: a deleted one stays deleted.
+
 <!-- dev -->
 **For developers.** MathZetta turns the math into GLSL, and `filterShader()` wraps it in a complete
 fragment shader, so a filter runs on the GPU — fast enough for video:
@@ -329,7 +336,8 @@ A stroke counts once wherever it goes, however often it crosses itself,
 so `green` counts separate passes. In the editor (*Select & draw*), "+ brush" adds a step
 and starts drawing (the picture shows the painting finished while you
 draw; "replay" plays it); each brush's panel chooses what the paint does,
-the brush, the timing and where it may paint, and "outline the
+the brush, the timing and where it may paint; "remove last stroke" takes
+off that brush's last one, whatever you have done since; and "outline the
 selection" turns the selection's edge into strokes — a brush that draws
 round an object. `traceContours(mask, w, h)` and `rasterizeStrokes(spec,
 w, h, t, { mask })` do the same outside the editor; `renderGraphics`
@@ -852,7 +860,9 @@ only run what has a numeric meaning per pixel:
   comparisons as operands; chained comparisons like `0 < x < 1` must be
   written `0 < x & x < 1`; `±` gives a two-component vector.
 - **Names:** `x y r g b a t w h px py rgb gray unchanged` are taken, as
-  are GLSL's own words (`in`, `out`, `float`, `main`, …). Greek letters are
+  the shader's everyday words (`in`, `out`, `float`, `main`, …). Any other
+  name will do, GLSL's reserved words too: a knob called `half` is `half`
+  everywhere but inside its shader. Greek letters are
   spelled out (`θ` → `theta`), primes become `_prime`. `f`, `g` and `h`
   followed by a bracket are read as function calls, as in math: write
   `g * (1 - r)`, not `g(1 - r)`.

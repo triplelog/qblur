@@ -14,7 +14,10 @@
  */
 import * as qblur from '@mathzetta/qblur';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
+import { settled } from './settings.js';
+import { turns } from './turns.js';
 
+export { turns };
 export const MZ = qblur;
 /** The editor's folder: photos/, models/ and the editor itself are there. */
 export const ROOT = new URL('../', location.href).href;
@@ -25,13 +28,15 @@ export const byName = (name) => qblur.LIBRARY.find((f) => f.name === name);
 
 /** A picture as a canvas, at most `max` pixels on its long side. */
 export function toCanvas(image, max = 1600) {
-    const w = image.naturalWidth || image.videoWidth || image.width, h = image.naturalHeight || image.videoHeight || image.height;
-    const s = Math.min(1, max / Math.max(w, h));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(w * s));
-    c.height = Math.max(1, Math.round(h * s));
+    const c = canvasWithin(image.naturalWidth || image.videoWidth || image.width, image.naturalHeight || image.videoHeight || image.height, max);
     c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
     return c;
+}
+
+/** An empty canvas in the shape of w × h, at most `max` on its long side, and never less than a pixel (a very long, thin picture). */
+export function canvasWithin(w, h, max) {
+    const s = Math.min(1, max / Math.max(w, h));
+    return Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w * s)), height: Math.max(1, Math.round(h * s)) });
 }
 
 /** A picture from an address, as a canvas. */
@@ -69,7 +74,8 @@ export function showCredit(el, credit = '') {
 
 /**
  * The result: a filter run on pictures, drawn into a canvas of a fixed size inside `box`. The GPU
- * when there is WebGL; otherwise the CPU (the same pixels, slower).
+ * when there is WebGL; otherwise the CPU (the same pixels, slower). The GPU can take the context away
+ * (a reset, the laptop sleeping): the CPU draws until it is given back.
  */
 export function createView(box, width, height, { label = 'the result' } = {}) {
     const glCanvas = Object.assign(document.createElement('canvas'), { width, height });
@@ -78,23 +84,30 @@ export function createView(box, width, height, { label = 'the result' } = {}) {
     box.append(glCanvas, cpuCanvas);
     const gl = glCanvas.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false });
     const images = new Map();
-    let runner = null, engine = gl ? 'gpu' : 'cpu', compiled = null;
+    let runner = null, engine = gl ? 'gpu' : 'cpu', compiled = null, shown = 0;
+
+    /** A runner for a compiled filter, with the pictures there are; the one before it is let go once this one works. */
+    function run(next) {
+        const made = qblur.createRunner(next, { gl, prefer: gl ? 'auto' : 'cpu' });       // (a lost context: the CPU)
+        if (runner) runner.dispose();
+        ({ runner, engine } = made);
+        compiled = next;
+        glCanvas.hidden = engine === 'cpu';
+        cpuCanvas.hidden = engine !== 'cpu';
+        for (const [name, image] of images) runner.setImage(name, image);
+    }
+    const again = () => { if (compiled) { run(compiled); view.draw(shown); } };           // its knobs are in `compiled`: they stay as they are
+    glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); again(); });   // (preventDefault asks for it back)
+    glCanvas.addEventListener('webglcontextrestored', again);
 
     const view = {
         get canvas() { return engine === 'cpu' ? cpuCanvas : glCanvas; },
         get engine() { return engine; },
         get compiled() { return compiled; },
-        /** The filter to run, and knob values by step: [{ name: value }, …] (or one object for a single filter). */
+        /** The filter to run, and knob values by step: [{ name: value }, …] (or one object for a single filter).
+         *  Throws when it doesn't compile; the one before it stays. */
         set(def, values = null) {
-            if (runner) runner.dispose();
-            runner = null;
-            compiled = qblur.compileFilter(def, { version: 100 });
-            const made = qblur.createRunner(compiled, { gl, prefer: gl ? 'auto' : 'cpu' });
-            runner = made.runner;
-            engine = made.engine;
-            glCanvas.hidden = engine === 'cpu';
-            cpuCanvas.hidden = engine !== 'cpu';
-            for (const [name, image] of images) runner.setImage(name, image);
+            run(qblur.compileFilter(def, { version: 100 }));
             if (values) view.knobs(values);
             return view;
         },
@@ -116,8 +129,13 @@ export function createView(box, width, height, { label = 'the result' } = {}) {
             return view;
         },
         draw(t = 0) {
+            shown = t;
             if (!runner) return;
-            if (engine === 'cpu') runner.draw({ t, canvas: cpuCanvas });
+            if (engine === 'cpu') {
+                // a page of masks alone (fancy text) has no main picture: the GPU reads nothing there, the CPU needs the size
+                if (!images.has('source')) runner.setImage(Object.assign(document.createElement('canvas'), { width, height }));
+                runner.draw({ t, canvas: cpuCanvas });
+            }
             else runner.draw({ t });
         },
         /** A 2D copy of what is drawn (to draw on, or to save). */
@@ -202,13 +220,13 @@ export function dragAndZoom(el, { onMove, onZoom = () => {}, onStart = () => {} 
 export function yourFilters() {
     const out = [];
     if (location.hash.length > 1) {
-        try { out.push({ def: qblur.normalizeFilter(qblur.filterFromLink(location.hash)), from: 'link' }); } catch { /* not a filter */ }
+        try { out.push({ def: settled(qblur.filterFromLink(location.hash)), from: 'link' }); } catch { /* not a filter */ }
     }
     let list = [];
     try { list = JSON.parse(localStorage.getItem('qblur')) ?? []; } catch { /* storage blocked */ }
     for (const def of Array.isArray(list) ? list : []) {
         try {
-            const d = qblur.normalizeFilter(def);
+            const d = settled(def);
             if (!out.some((f) => JSON.stringify(f.def) === JSON.stringify(d))) out.push({ def: d, from: 'saved' });
         } catch { /* a broken entry: skip it */ }
     }

@@ -1,7 +1,7 @@
 import { suite, test, eq, throws } from './harness.js';
 import {
     normalizeFilter, validateFilter, compileFilter, filterParams, filterImages, filterToJSON, filterFromJSON,
-    filterToLink, filterFromLink, readFilter, FILTER_FORMAT, PLACEMENT,
+    filterToLink, filterFromLink, readFilter, FILTER_FORMAT, PLACEMENT, LIBRARY,
 } from '../src/index.js';
 import { filterShader, GLSL_HELPERS } from 'mathzetta/glsl';
 
@@ -370,5 +370,42 @@ suite('notes and knob inputs', () => {
         eq(filterFromJSON(filterToJSON({ steps: [def, 'gray'] })).steps[0].filter.notes, def.notes);
         eq(compileFilter(def).passes[0].fragment, compileFilter({ ...def, notes: undefined }).passes[0].fragment);
         eq(validateFilter(def), []);
+    });
+});
+
+suite('names GLSL refuses (src/glsl-names.js)', () => {
+    const halved = { params: { half: { default: 0.5, min: 0, max: 1 } }, color: 'rgb * half + 2half * 0' };
+    test('a reserved word is called something else in the shader, and nowhere else', () => {
+        const [pass] = compileFilter(halved).passes;
+        has(pass.fragment, 'uniform float mz_name_half;');
+        has(pass.fragment, 'rgb * mz_name_half + 2.0 * mz_name_half * 0.0');
+        lacks(pass.fragment.replace(/\/\/.*$/gm, ''), ' half');
+        eq(pass.glslNames, { half: 'mz_name_half' });
+        eq([pass.values, Object.keys(pass.params), pass.color], [{ half: 0.5 }, ['half'], halved.color]);
+        eq(filterFromLink(filterToLink(halved)), normalizeFilter(halved));
+    });
+    test('pictures, graphics and their shadow layers too', () => {
+        const [pass] = compileFilter({ images: { input: {} }, graphics: { a__b: { type: 'rect', shadows: [{ color: '#000000', blur: 0, dx: 0, dy: 0 }] } }, color: 'mix(input, a__b, alpha(a__b_shadow1)) + input(px, py)' }).passes;
+        for (const name of ['mz_name_input', 'mz_name_a_b', 'mz_name_a_b_shadow1']) has(pass.fragment, `uniform sampler2D mz_img_${name};`);
+        has(pass.fragment, 'mix(mz_name_input, mz_name_a_b, alpha(mz_px_mz_name_a_b_shadow1)) + mz_at_mz_name_input(px, py)');
+        eq(pass.images, ['input', 'a__b', 'a__b_shadow1']);
+    });
+    test('two names never become one', () => {
+        const names = compileFilter({ params: { k__1: 1, k___1: 2, mz_name_k_1: 3 }, color: 'rgb * k__1 * k___1 * mz_name_k_1' }).passes[0].glslNames;
+        eq(new Set([...Object.values(names), 'mz_name_k_1']).size, 3);
+    });
+    test('a helper of the shader is not a knob; any other mz_ name is as it was', () => {
+        eq(compileFilter({ params: { mz_seed: 1 }, color: 'rgb * mz_seed' }).passes[0].glslNames, { mz_seed: 'mz_name_mz_seed' });
+        const [pass] = compileFilter({ params: { mz_mine: 1, halfway: 0.5, inputs: 1 }, color: 'rgb * mz_mine * halfway * inputs' }).passes;
+        eq('glslNames' in pass, false);
+        has(pass.fragment, 'mz_rgba(rgb * mz_mine * halfway * inputs)');
+    });
+    test('a word only one version reserves is changed only there', () => {
+        const def = { params: { sample: 0.5 }, color: 'rgb * sample' };
+        eq(compileFilter(def).passes[0].glslNames, undefined);
+        eq(compileFilter(def, { version: 300 }).passes[0].glslNames, { sample: 'mz_name_sample' });
+    });
+    test('the library has none, so its shaders are what they were', () => {
+        for (const def of LIBRARY) for (const version of [100, 300]) for (const pass of compileFilter(def, { version }).passes) if ('glslNames' in pass) throw new Error(def.name);
     });
 });

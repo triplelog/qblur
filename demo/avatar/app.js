@@ -13,7 +13,7 @@
  * The user's own filters (saved on the filters page, or carried in this page's link) are styles too, after the built-in
  * ones: their knobs are their params, set only in their own passes (view.knobsAt), with a Strength slider of ours.
  */
-import { createView, openFile, loadPicture, samplePhotos, showCredit, download, dragAndZoom, byName, ROOT, ORT_URL, MEDIAPIPE_URL, yourFilters, knobsOf, showKnobs, knobValues } from '../kit.js';
+import { createView, openFile, loadPicture, samplePhotos, showCredit, download, dragAndZoom, byName, ROOT, ORT_URL, MEDIAPIPE_URL, yourFilters, knobsOf, showKnobs, knobValues, canvasWithin, turns } from '../kit.js';
 import { setupAI } from '../ai.js';
 
 const $ = (id) => document.getElementById(id);
@@ -126,7 +126,7 @@ function region() {
 function drawFramed() {
   const r = region();
   const k = SIZE / Math.max(r.w, r.h);
-  const W = Math.round(r.w * k), H = Math.round(r.h * k);
+  const W = Math.max(1, Math.round(r.w * k)), H = Math.max(1, Math.round(r.h * k));
   if (framed.width !== W || framed.height !== H) {
     for (const c of [framed, framedMask, outline]) { c.width = W; c.height = H; }
     view.resize(W, H);
@@ -193,13 +193,19 @@ const showStyleKnobs = () => showKnobs($('style-knobs'), styleOf(state.style).kn
 const showBgStyleKnobs = () => showKnobs($('bg-style-knobs'), styleOf(state.bgStyle).knobs, settings, render, prefix(state.bgStyle, true));
 const showBgKnobs = () => showKnobs($('bg-knobs'), BACKGROUNDS[state.bg].knobs, settings, render);
 let shape = '';
+let problem = '';                                                  // a filter of the user's that doesn't compile: said until another is chosen
 const shapeNow = () => JSON.stringify([state.style, backStyle(), state.bg, needsBack(), sticker(), framed.width, framed.height]);
 function rebuild() {
+  shape = shapeNow();                                              // (tried once for these choices: render() asks again only after a change)
+  if (problem) { problem = ''; status(''); }
   try {
     view.set(chainFor(state.style));
     if (needsBack()) backView.set(backChain());
-    shape = shapeNow();
-  } catch (e) { status(e.message, true); }
+  } catch (e) {
+    problem = `That filter doesn't work here: ${e.message.split('\n')[0]}`;
+    status(problem, true);
+    view.set('rgb');                                               // the photo as it is
+  }
   render();
 }
 function render() {
@@ -264,8 +270,7 @@ function updateTiles() {
 // ---- finding the person -------------------------------------------------------------
 /** The model's copy of the photo: at most 1024 across (the outline is as good, and the masks much smaller). */
 function smallCopy() {
-  const { width: w, height: h } = state.picture, k = Math.min(1, 1024 / Math.max(w, h));
-  state.small = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
+  state.small = canvasWithin(state.picture.width, state.picture.height, 1024);
   state.small.getContext('2d').drawImage(state.picture, 0, 0, state.small.width, state.small.height);
 }
 /** A mask over state.small (1 = the person) becomes the person: the outline, its box, the frame. */
@@ -300,17 +305,19 @@ function useMask(mask, { reframe, prompt = null }) {
   state.person = c;
   state.personBox = [x0 / k, y0 / k, (x1 + 1) / k, (y1 + 1) / k];
   if (reframe) frameOn(state.personBox);
-  status('');
+  status(problem, Boolean(problem));
   render();
   return true;
 }
 /** A sample's outline worked out ahead of time (photos/index.json "person": a PNG the size of the model's copy, white = the
  *  person), so opening the page doesn't download the model; it loads when the user marks or opens their own photo. */
 async function usePrecomputed(url, points = null) {
+  const photo = state.picture;
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
+    if (state.picture !== photo) return true;                      // another photo has taken its place: nothing to find in this one
     smallCopy();
     const sw = state.small.width, sh = state.small.height;
     const g = Object.assign(document.createElement('canvas'), { width: sw, height: sh }).getContext('2d', { willReadFrequently: true });
@@ -329,21 +336,24 @@ const GUESS = (w, h) => ({ points: [[w * 0.5, h * 0.35], [w * 0.5, h * 0.65]], l
 async function findPerson({ reframe, prompt = null }) {
   if (!prompt && state.found === state.picture) { if (reframe && state.person) frameOn(state.personBox); return Boolean(state.person); }
   status('Finding you in the photo…');
+  const photo = state.picture;                                     // (the model takes seconds: by then there may be another photo, with a search of its own)
   try {
-    const { width: w } = state.picture;
-    if (state.looked !== state.picture) {
+    const { width: w } = photo;
+    if (state.looked !== photo) {
       smallCopy();
       ai.invalidate();
       await ai.embed(state.small);
-      state.looked = state.picture;
+      if (state.picture !== photo) return false;
+      state.looked = photo;
     }
     const sw = state.small.width, sh = state.small.height, k = sw / w;
     const ask = prompt ? { points: prompt.points.map(([x, y]) => [x * k, y * k]), labels: prompt.labels } : GUESS(sw, sh);
     const mask = await ai.mask(ask);
+    if (state.picture !== photo) return false;
     if (state.lock) for (let i = 0; i < mask.length; i++) if (state.lock[i]) mask[i] = state.kept[i];   // what was kept stays as it was
     return useMask(mask, { reframe, prompt });
   } catch (e) {
-    status(e.message, true);
+    if (state.picture === photo) status(e.message, true);
     return false;
   }
 }
@@ -508,13 +518,19 @@ async function usePicture(canvas, credit = '', person = '', personPoints = null)
   findPerson({ reframe: true });                              // centered on you, as soon as the model has looked
 }
 
+const choosing = turns();                                        // (a photo still loading when another is chosen doesn't replace it)
 $('file').onchange = async () => {
-  try { await usePicture(await openFile($('file').files[0], 2048)); }
-  catch (e) { status(e.message, true); }
+  const mine = choosing();
+  try { const picture = await openFile($('file').files[0], 2048); if (mine()) await usePicture(picture); }
+  catch (e) { if (mine()) status(e.message, true); }
 };
 // the examples: the photos marked "profile" in photos/index.json (Cap Anson), each a button
 const samples = (await samplePhotos()).filter((p) => p.profile);
-const useSample = async (p) => usePicture(await loadPicture(p.url, 2048), p.credit, p.personUrl, p.personPoints);
+const useSample = async (p) => {
+  const mine = choosing();
+  try { const picture = await loadPicture(p.url, 2048); if (mine()) await usePicture(picture, p.credit, p.personUrl, p.personPoints); }
+  catch { if (mine()) status(`Could not load "${p.title || p.file}": choose another photo, or one of yours.`, true); }
+};
 for (const p of samples) {
   const b = Object.assign(document.createElement('button'), { type: 'button', textContent: p.title || p.file });
   b.onclick = () => useSample(p);

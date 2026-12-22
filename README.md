@@ -54,6 +54,7 @@ npm run serve      # http://localhost:8016/demo/  — the home page; the editor 
 npm run check      # every library filter through real WebGL in headless Chrome
 npm run check:cpu  # …and the CPU runner on the same pictures, compared pixel by pixel
 npm run check:nowebgl   # Chrome without WebGL: the editor must fall back to the CPU
+npm run test:browser    # the pages when something goes wrong: a hostile link, broken saved filters, a slow photo, a lost graphics context (-- --site: the built ones)
 npm run build      # site/ — the editor bundled for any static host (no node_modules, no import map)
 npm run check:site # build, then run the checks against site/
 ```
@@ -107,6 +108,7 @@ Publishing is `npm publish` (`prepublishOnly` runs the tests and the build).
 | --- | --- |
 | `src/format.js` | the filter document: normalize, validate, compile to passes, JSON and share links |
 | `src/runtime.js` | the WebGL runner: textures, passes, live parameters |
+| `src/glsl-names.js` | the names a filter may use and GLSL may not (`half`, `input`): called something else inside the shader alone |
 | `src/cpu.js` | filter expressions → typed, straight-line JavaScript per pass (through the whitelist gate) |
 | `src/cpu-helpers.js` | what that code calls: texture-like sampling, neighborhood planes (separable, by bands of rows) |
 | `src/cpu-runner.js`, `src/cpu-worker.js` | the CPU runner (draw / drawAsync over workers) |
@@ -114,6 +116,8 @@ Publishing is `npm publish` (`prepublishOnly` runs the tests and the build).
 | `src/library.js` | `LIBRARY`: the built-in filters, each with a `group` (`GROUPS`); every one validated, compiled and round-tripped by `npm test`. Canny edges is a nine-pass chain of plain expressions |
 | `demo/avatar/`, `demo/move/`, `demo/text/` (and `demo/splash/`, Color splash, on hold: not on the site) | the small apps: a profile picture (framed on the person, a style, the background blurred, replaced or removed; a circle, a square or a cut-out sticker), a color splash (click colors to keep), a photo that moves (saved as a GIF or video), fancy text (letters and border each colored by a formula — gold, chrome, fire, a picture, or your own — as a transparent PNG or a GIF) — a few choices each; `npm run check:apps` |
 | `demo/kit.js`, `demo/apps.css` | what the small apps share: open a picture, the sample photos, a filter on the GPU or CPU (`createView`), download, GIF |
+| `demo/settings.js`, `demo/turns.js` | what a page does with a filter from a link or from storage (every setting of the kind its knob takes, or left out), and with a photo that arrives after another was chosen |
+| `demo/history.js` | undo and redo in the editor: the states (what didn't change is shared between them, masks and photos are only pointed at; 100 steps, a budget for what is big), when a change is one step, and what the buttons say |
 | `demo/gif.js` | a GIF decoder (all frames, delays, disposal) so GIFs play and filter frame by frame; `gifenc` (a dev dependency, bundled) writes "Save as GIF" |
 | `demo/png.js` | a PNG writer for what the browser's cannot do: indexed (1/2/4/8-bit) when the picture has few colors, RGB when nothing is transparent, forced palettes with dithering |
 | `demo/export.js` | the editor's Download tab: format with estimated sizes (auto picks the smallest sensible), quality / colors, size, a crop dragged on the picture, background for JPEG |

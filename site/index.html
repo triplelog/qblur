@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="mz-light">
 <head>
 <meta charset="utf-8">
 <title>qblur · Image filters powered by math</title>
 <meta name="description" content="Create image filters with simple math formulas. Chain effects, adjust sliders, and share them as links — everything runs locally in your browser on GPU or CPU.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" href="mz/fonts/open-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="mz/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="canonical" href="https://qblur.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="qblur">
@@ -44,42 +47,40 @@
 <script type="importmap">
 {
   "imports": {
-    "mathzetta": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/core.js",
-    "mathzetta/latex": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/latex.js",
-    "mathzetta/mathml": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/mathml.js",
-    "mathzetta/text": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/text.js",
-    "mathzetta/speech": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/speech.js",
-    "mathzetta/javascript": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/javascript.js",
-    "mathzetta/python": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/python.js",
-    "mathzetta/sql": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/sql.js",
-    "mathzetta/excel": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/excel.js",
-    "mathzetta/glsl": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/glsl.js",
-    "mathzetta/evaluate": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/evaluate.js",
-    "mathzetta/calculate": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/calculate.js",
-    "mathzetta/formulas": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/formulas.js",
-    "mathzetta/all": "https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/mathzetta.esm.min.js",
-    "@mathzetta/inlinemath": "https://cdn.jsdelivr.net/npm/@mathzetta/inlinemath@0.5.0/dist/inlinemath.external.js",
-    "@mathzetta/inlinemath/lite": "https://cdn.jsdelivr.net/npm/@mathzetta/inlinemath@0.5.0/dist/lite.external.js",
-    "@mathzetta/inlinemath/markdown": "https://cdn.jsdelivr.net/npm/@mathzetta/inlinemath@0.5.0/dist/markdown.external.js",
-    "@mathzetta/inlinemath/cas": "https://cdn.jsdelivr.net/npm/@mathzetta/inlinemath@0.5.0/dist/cas.external.js"
+    "mathzetta": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/core.js",
+    "mathzetta/latex": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/latex.js",
+    "mathzetta/mathml": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/mathml.js",
+    "mathzetta/text": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/text.js",
+    "mathzetta/speech": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/speech.js",
+    "mathzetta/javascript": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/javascript.js",
+    "mathzetta/python": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/python.js",
+    "mathzetta/sql": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/sql.js",
+    "mathzetta/excel": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/excel.js",
+    "mathzetta/glsl": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/glsl.js",
+    "mathzetta/evaluate": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/evaluate.js",
+    "mathzetta/calculate": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/calculate.js",
+    "mathzetta/formulas": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/formulas.js",
+    "mathzetta/all": "https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/mathzetta.esm.min.js",
+    "@mathzetta/inlinemath": "https://cdn.jsdelivr.net/npm/@mathzetta/inlinemath@0.6.0/dist/inlinemath.external.js",
+    "@mathzetta/inlinemath/lite": "https://cdn.jsdelivr.net/npm/@mathzetta/inlinemath@0.6.0/dist/lite.external.js",
+    "@mathzetta/inlinemath/markdown": "https://cdn.jsdelivr.net/npm/@mathzetta/inlinemath@0.6.0/dist/markdown.external.js",
+    "@mathzetta/inlinemath/cas": "https://cdn.jsdelivr.net/npm/@mathzetta/inlinemath@0.6.0/dist/cas.external.js"
   }
 }
 </script>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/glsl.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/core.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/formulas.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/chunks/core.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/chunks/columns.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/chunks/code.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/chunks/mathml.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/chunks/sql.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.6.0/build/esm/chunks/excel.js">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="modulepreload" href="./home.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/glsl.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/core.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/formulas.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/chunks/core.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/chunks/columns.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/chunks/code.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/chunks/mathml.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/chunks/sql.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mathzetta@1.7.0/build/esm/chunks/excel.js">
 <script>document.documentElement.classList.add('ss-js')</script>
 <link rel="stylesheet" href="shioh-style.css">
+<link rel="stylesheet" href="./mz/shioh-frame.css">
 <link rel="stylesheet" href="site-theme.css">
 <style>
   body { margin: 0; font: 15px/1.5 var(--mz-font); color: var(--mz-fg); }
@@ -134,8 +135,19 @@
   .home .ss-band { font-size: 1.1rem; }
 </style>
 </head>
-<body>
-<main class="home">
+<body class="ss">
+
+<a class="mz-skip" href="#main">Skip to content</a>
+<div class="ss-shell">
+<aside class="ss-sidebar" aria-label="qblur">
+  <section class="ss-cell ss-p1 ss-navcell"><a class="ss-logo" href="./"><img src="./logo.png" alt="qblur" width="279" height="122"></a><button class="ss-btn ss-menu-btn" type="button" aria-controls="ss-site-nav" aria-expanded="false">Menu</button><nav class="ss-nav" id="ss-site-nav" aria-label="qblur pages"><a href="./" aria-current="page">Home</a><a href="./editor.html" title="Apply and chain filters, tweak sliders, mask or draw on your photo, and export">Editor</a><a href="./filters.html" title="Write your own image filters with math, add sliders, and share them as a link">Filters</a><a href="./avatar/" title="Turn any photo into a styled profile picture with a blurred, replaced, or removed background">Profile picture</a><a href="./move/" title="Animate a photo with waves, ripples, zoom, or glitch effects and export as GIF or video">Make it move</a><a href="./text/" title="Style text as an image with gold, chrome, fire, photo fills, or custom math formulas">Fancy text</a><a href="./guide.html" title="How to write custom filters">Guide</a><a href="./library.html" title="Add qblur filters to your own site with a single CDN script">On your site</a></nav></section>
+  <footer class="ss-cell ss-p4 ss-frame-foot ss-desktop-only" role="contentinfo">
+    <p><b>Made with <a href="https://mathzetta.com/">MathZetta</a></b> — every filter here is math it reads.</p>
+    <p class="ss-family"><a href="https://mathzetta.com/" title="Parse math in any notation and convert it to LaTeX, code, speech, and more.">MathZetta</a><a href="https://inlinemath.com/" title="Render math with plain HTML and CSS — every part clickable, styleable, and animatable.">Inline Math</a><a href="https://tabdn.com/" title="Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.">tabdn</a><a href="https://calculusvideos.com/" title="Any derivative, integral, limit or equation worked out step by step, as a narrated video.">Calculus Videos</a></p>
+    <p class="ss-family"><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a></p>
+  </footer>
+</aside>
+<main class="home ss-main" id="main" tabindex="-1">
 <section class="ss-cell ss-p1 qb-head">
   <h1>Image filters powered by math</h1>
   <p class="intro">
@@ -190,11 +202,13 @@ qblur is also a standalone JavaScript library. Drop in one CDN <code>&lt;script&
     <a href="library.html">Read the docs →</a></p>
 </section>
 </main>
+<footer class="ss-cell ss-p4 ss-frame-foot ss-phone-only" role="contentinfo">
+    <p><b>Made with <a href="https://mathzetta.com/">MathZetta</a></b> — every filter here is math it reads.</p>
+    <p class="ss-family"><a href="https://mathzetta.com/" title="Parse math in any notation and convert it to LaTeX, code, speech, and more.">MathZetta</a><a href="https://inlinemath.com/" title="Render math with plain HTML and CSS — every part clickable, styleable, and animatable.">Inline Math</a><a href="https://tabdn.com/" title="Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.">tabdn</a><a href="https://calculusvideos.com/" title="Any derivative, integral, limit or equation worked out step by step, as a narrated video.">Calculus Videos</a></p>
+    <p class="ss-family"><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a></p>
+  </footer>
+</div>
 <script type="module" src="home.js"></script>
-<script type="module">
-import { mountShell } from './shell.js';
-mountShell({ page: 'home', base: './' });
-</script>
 <script src="shioh.js" defer></script>
 </body>
 </html>

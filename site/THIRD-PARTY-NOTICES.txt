@@ -29,9 +29,11 @@ Microsoft Corporation (the full text: ort/LICENSE).
 
 MobileSAM and Segment Anything's mask decoder, in models/: Apache License 2.0 (models/LICENSE, models/NOTICE).
 
+The Montserrat and Open Sans fonts, in mz/fonts/: SIL Open Font License 1.1 (mz/fonts/OFL.txt).
+
 The sample photos and videos, in photos/: from Unsplash and Pexels, under the Unsplash License
 (https://unsplash.com/license) and the Pexels License (https://www.pexels.com/license/); each one's author is
 credited under it on the page (photos/index.json).
 
 Loaded from elsewhere when a page opens: MathZetta and Inline Math (Copyright (c) 2025 Robert Wilcox, MIT license) from
-jsDelivr, and the Montserrat and Open Sans fonts (SIL Open Font License) from Google Fonts.
+jsDelivr, and the fonts picked for text on a picture (each under its own open license) from Google Fonts.

@@ -12,6 +12,9 @@ import { renderMarkdownInto, markdownToHTML, createVariables } from '@mathzetta/
 import {
   HOW, definitionOf, inlineDefinition, parseDefinition, numberOf, sliderStep, blocksOf, notesOf, freeName, renameInMath, bakeStep, trim, toHex, fromHex,
 } from './knobs.js';
+import { settled } from './settings.js';
+import { turns } from './turns.js';
+import { createHistory, createRecorder, keep, takesText, whatChanged } from './history.js';
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 const MZ = { ...core, ...filters };
 window.MathZetta = MZ;   // for tools/check.mjs
@@ -34,11 +37,21 @@ let compiled = null;
 let runner = null;
 let currentT = 0;
 let video = null;
-let media = { kind: 'test', source: null, width: 320, height: 240 };   // the picture, at its own size
+const TEST_PICTURE = { kind: 'test', source: null, width: 320, height: 240, photo: 'test' };
+let media = TEST_PICTURE;                // the picture, at its own size (showMedia says what else is in it)
 let workspace = null;                    // the stage and the tabs (workspace.js), set up with the page's panels
-const toStep = (stepLike) => MZ.normalizeFilter({ steps: [stepLike] }).steps[0];
+let past = null;                         // the states undo goes back to (see "undo and redo"), once the page has opened
+const toStep = (stepLike) => settled({ steps: [stepLike] }).steps[0];
+// A step keeps its number while it is edited, moved, taken away and brought back by undo (which makes the step anew): what the
+// page remembers about a step (folded, open for editing, the brush that draws in it) goes by it.
+const stepIds = new WeakMap();
+let lastStepId = 0;
+const idOf = (step) => { if (!stepIds.has(step)) stepIds.set(step, ++lastStepId); return stepIds.get(step); };
 const base = () => location.href.split('#')[0];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** An element with these properties and children. What a link or a saved filter says goes on the page this way (its text and
+ *  its properties), never inside markup: whoever wrote the filter wrote those words and numbers. */
+const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
 const GUIDE = $('guide-link').getAttribute('href');   // ../docs/filters.md here, guide.html on the site
 // Two pages run this: editor.html uses filters (the picture large: knobs, choosing a filter, selecting and drawing,
 // downloads) and filters.html writes them (math, knobs and notes, saving, importing; made from editor.html by
@@ -49,6 +62,10 @@ const PAGE_URL = { editor: new URL('editor.html', location.href).href.split('?')
 // the same filter, not someone else's, so it opens without the "came from a link" note.
 const HANDOFF = 'qblur-handoff';
 const handoff = (() => { try { const h = JSON.parse(sessionStorage.getItem(HANDOFF)); sessionStorage.removeItem(HANDOFF); return h; } catch { return null; } })();
+// The page keeps the filter in its own address, and marks that entry of the browser's history: a reload, or Back, opens
+// what was on screen here, without the note too.
+const OWN = { qblur: 'own' };
+const reopened = history.state?.qblur === OWN.qblur;
 for (const a of document.querySelectorAll('#to-editor, .to-filters')) {
   a.addEventListener('click', () => { try { sessionStorage.setItem(HANDOFF, JSON.stringify({ picture: $('photo').value })); } catch { /* private mode */ } });
 }
@@ -106,7 +123,8 @@ function showError(message) {
 const QUERY = new URLSearchParams(location.search);
 const WEBGL2 = QUERY.has('webgl2');
 const PRECISION = QUERY.get('precision') || 'byte';
-const gl = $('out').getContext(WEBGL2 ? 'webgl2' : 'webgl', { preserveDrawingBuffer: true });
+// premultipliedAlpha: false — a filter's rgb and alpha are separate numbers, so a half-transparent pixel shows and exports as its own color
+const gl = $('out').getContext(WEBGL2 ? 'webgl2' : 'webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false });
 // The GPU can take the context away (a reset, the laptop sleeping, too much memory). Say so,
 // come back when it is restored, and after repeated losses stay on the CPU.
 let contextLosses = 0;
@@ -175,7 +193,10 @@ function updateMoving() {
   document.body.classList.toggle('still', !moving);
 }
 
-function draw() {
+/** The result has changed: draw it. (`drawn` counts, so a download never reuses a picture made before the last change: export.js.) */
+let drawn = 0;
+function draw() { drawn += 1; paint(); }
+function paint() {
   if (!runner || (engine === 'gpu' && gl && gl.isContextLost())) return;
   updateStrokes();
   drawStrokeOverlay();
@@ -213,7 +234,7 @@ const KINDS = {
 const SIZES = { 'portrait photo': [200, 300] };    // other kinds are 320 × 240
 
 function paintSlot(slot) {
-  const [w, h] = slot.file ? [slot.file.naturalWidth, slot.file.naturalHeight].map((v, i) => Math.round(v * Math.min(1, 640 / slot.file.naturalWidth, 640 / slot.file.naturalHeight))) : (SIZES[slot.kind] ?? [320, 240]);
+  const [w, h] = slot.file ? [slot.file.naturalWidth, slot.file.naturalHeight].map((v, i) => Math.max(1, Math.round(v * Math.min(1, 640 / slot.file.naturalWidth, 640 / slot.file.naturalHeight)))) : (SIZES[slot.kind] ?? [320, 240]);
   slot.canvas.width = w; slot.canvas.height = h;
   const ctx = slot.canvas.getContext('2d');
   if (slot.file) ctx.drawImage(slot.file, 0, 0, w, h); else KINDS[slot.kind](ctx, w, h);
@@ -227,6 +248,13 @@ function slotFor(name) {
     paintSlot(slot);
   }
   return slots.get(name);
+}
+
+/** Another picture in a slot: one of the KINDS, or a file's (an <img>). */
+function setSlot(slot, kind, file = null) {
+  slot.kind = kind; slot.file = file;
+  paintSlot(slot);
+  bindPictures();
 }
 
 function bindPictures() {
@@ -250,11 +278,11 @@ function renderPictures() {
     row.className = 'slot';
     const info = document.createElement('div');
     const description = compiled.images[name].description;
-    info.innerHTML = `<b>${esc(name)}</b>${description ? ` <span class="hint">${esc(description)}</span>` : ''}<br>`;
+    info.append(el('b', {}, name), ...(description ? [' ', el('span', { className: 'hint' }, description)] : []), el('br'));
     const pick = document.createElement('select');
     for (const kind of Object.keys(KINDS)) pick.append(Object.assign(document.createElement('option'), { value: kind, textContent: kind, selected: kind === slot.kind && !slot.file }));
     if (slot.file) pick.append(Object.assign(document.createElement('option'), { value: 'file', textContent: 'your file', selected: true }));
-    pick.onchange = () => { if (pick.value === 'file') return; slot.kind = pick.value; slot.file = null; paintSlot(slot); bindPictures(); draw(); renderPictures(); };
+    pick.onchange = () => { if (pick.value === 'file') return; setSlot(slot, pick.value); draw(); renderPictures(); changed(); };
     const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
     file.onchange = async () => {
       if (!file.files[0]) return;
@@ -262,7 +290,8 @@ function renderPictures() {
       img.src = URL.createObjectURL(file.files[0]);
       try { await img.decode(); } catch { showError(`Could not open "${file.files[0].name}": it is not a picture this browser can read`); return; }
       finally { URL.revokeObjectURL(img.src); }          // decoded: the picture no longer needs its address
-      slot.file = img; paintSlot(slot); bindPictures(); draw(); renderPictures();
+      img.bytes = file.files[0].size;                    // (what undo weighs)
+      setSlot(slot, slot.kind, img); draw(); renderPictures(); changed();
     };
     info.append(pick, ' ', file);
     // Placement: how this picture sits over the frame. Set on every step that uses it.
@@ -297,13 +326,16 @@ function placementOf(name) {
 // ---- the chain -------------------------------------------------------------
 function addStep(def) { chain.steps.push(toStep(def)); rebuild(); }
 
-function liveValue(stepIndex, name, fallback) {
-  const pass = compiled && compiled.passes.find((p) => p.path[0] === stepIndex && name in p.params);
+/** Does this pass have a knob of that name and type? (Two filters in a chain may each have a `k`, one a number and one a color.) */
+const hasKnob = (pass, stepIndex, name, type) => pass.path[0] === stepIndex && Object.hasOwn(pass.params, name) && pass.params[name].type === type;
+
+function liveValue(stepIndex, name, type, fallback) {
+  const pass = compiled && compiled.passes.find((p) => hasKnob(p, stepIndex, name, type));
   return pass ? pass.values[name] : fallback;
 }
 
-function setLive(stepIndex, name, value) {
-  if (compiled) for (const pass of compiled.passes) if (pass.path[0] === stepIndex && name in pass.params) pass.values[name] = value;
+function setLive(stepIndex, name, type, value) {
+  if (compiled) for (const pass of compiled.passes) if (hasKnob(pass, stepIndex, name, type)) pass.values[name] = value;
   draw();
   updateShareSoon();
 }
@@ -311,15 +343,20 @@ function setLive(stepIndex, name, value) {
 // Each step is a filter that folds away: its name, its math, and its page — the knobs, each a line
 // written as an Inline Math variable (`cutoff := [[0..1 step 0.01 = 0.5]]`) and drawn by Inline Math
 // as its input, and notes in Markdown, whose math sees the knobs ({{cutoff}} is the value now).
-const folded = new WeakSet();            // steps the user folded away
-const editing = new WeakSet();           // steps showing their editing parts: name and author, each knob's line, the add buttons
+const folded = new Set();                // steps (idOf) the user folded away
+const editing = new Set();               // steps showing their editing parts: name and author, each knob's line, the add buttons
 let openNote = null;                     // { step, k }: a text just added, opened for writing
 
+/** What a filter draws, in words: "Text", "Rectangle and Brush strokes", or "". */
+const drawnBy = (f) => [...new Set(Object.values(MZ.filterGraphics(f)).map((g) => ({ text: 'Text', rect: 'Rectangle', ellipse: 'Oval', strokes: 'Brush strokes' }[g.type] ?? 'Shape')))].join(' and ');
+
+/** A step's title, as nodes: its name and author, what it draws, or its math. */
 function stepTitle(f) {
-  const drawn = Object.values(MZ.filterGraphics(f)).map((g) => ({ text: 'Text', rect: 'Rectangle', ellipse: 'Oval', strokes: 'Brush strokes' }[g.type] ?? 'Shape'));
-  if (f.name) return `<b>${esc(f.name)}</b>${f.author ? ` <span class="hint">by ${esc(f.author)}</span>` : ''}${f.steps ? ' <span class="hint">· chain</span>' : ''}`;
-  if (drawn.length) return `<b>${esc([...new Set(drawn)].join(' and '))}</b>`;
-  return typeof f.color === 'string' ? `<code>${esc(f.color)}</code>` : '<span class="hint">expression</span>';
+  const drawn = drawnBy(f);
+  const hint = (text) => el('span', { className: 'hint' }, text);
+  if (f.name) return [el('b', {}, f.name), ...(f.author ? [' ', hint(`by ${f.author}`)] : []), ...(f.steps ? [' ', hint('· chain')] : [])];
+  if (drawn) return [el('b', {}, drawn)];
+  return [typeof f.color === 'string' ? el('code', {}, f.color) : hint('expression')];
 }
 
 function renderSteps() {
@@ -330,26 +367,28 @@ function renderSteps() {
   chain.steps.forEach((step, i) => list.append(stepItem(step, i)));
 }
 
-const seen = new WeakSet();               // steps shown before: on the filters page a new one opens with its editing parts
+const seen = new Set();                   // steps shown before: on the filters page a new one opens with its editing parts
 function stepItem(step, i) {
-  const f = step.filter;
-  if (WRITE && !seen.has(step)) editing.add(step);
-  seen.add(step);
+  const f = step.filter, id = idOf(step);
+  if (WRITE && !seen.has(id)) editing.add(id);
+  seen.add(id);
   const li = document.createElement('li');
   li.className = 'step';
-  const open = !folded.has(step);
+  li.dataset.id = id;
+  const open = !folded.has(id);
   li.innerHTML = `<div class="head"><button class="fold" aria-expanded="${open}" aria-controls="step-${i}" aria-label="fold or unfold this step" title="fold / unfold">▸</button>`
     + `<span class="grip" draggable="true" title="drag to reorder">⠿</span><input type="checkbox" class="on" title="on / off" aria-label="use this step"${step.skip ? '' : ' checked'}>`
-    + `<span class="title">${stepTitle(f)}</span><button class="edit" aria-pressed="${editing.has(step)}" title="show or hide the step's name, its knobs' lines and the add buttons">Edit</button><button data-act="up" title="move up" aria-label="move up">↑</button><button data-act="down" title="move down" aria-label="move down">↓</button><button data-act="remove" title="remove" aria-label="remove this step">✕</button></div>`;
+    + `<span class="title"></span><button class="edit" aria-pressed="${editing.has(id)}" title="show or hide the step's name, its knobs' lines and the add buttons">Edit</button><button data-act="up" title="move up" aria-label="move up">↑</button><button data-act="down" title="move down" aria-label="move down">↓</button><button data-act="remove" title="remove" aria-label="remove this step">✕</button></div>`;
+  li.querySelector('.title').append(...stepTitle(f));
   li.classList.toggle('skipped', Boolean(step.skip));
-  li.classList.toggle('editing', editing.has(step));
+  li.classList.toggle('editing', editing.has(id));
   const setEditing = (on) => {
-    if (on) editing.add(step); else editing.delete(step);
+    if (on) editing.add(id); else editing.delete(id);
     li.classList.toggle('editing', on);
     li.querySelector('.edit').setAttribute('aria-pressed', String(on));
   };
   li.querySelector('.edit').onclick = () => {
-    setEditing(!editing.has(step));
+    setEditing(!editing.has(id));
     if (body.hidden) fold();                                         // editing a folded step: open it
   };
   const body = Object.assign(document.createElement('div'), { className: 'body', id: `step-${i}`, hidden: !open });
@@ -357,7 +396,7 @@ function stepItem(step, i) {
     const now = body.hidden;
     body.hidden = !now;
     li.querySelector('.fold').setAttribute('aria-expanded', String(now));
-    if (now) folded.delete(step); else folded.add(step);
+    if (now) folded.delete(id); else folded.add(id);
   };
   li.querySelector('.fold').onclick = fold;
   li.querySelector('.title').onclick = fold;
@@ -377,7 +416,7 @@ function stepItem(step, i) {
     input.setAttribute('aria-label', `this step's ${key}`);
     input.addEventListener('input', () => {
       if (input.value.trim()) f[key] = input.value.trim(); else delete f[key];
-      li.querySelector('.title').innerHTML = stepTitle(f);
+      li.querySelector('.title').replaceChildren(...stepTitle(f));
       updateShareSoon();
     });
     input.addEventListener('change', recompile);                       // the credits line
@@ -391,7 +430,7 @@ function stepItem(step, i) {
     const fit = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight + 2}px`; };
     input.addEventListener('input', fit);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); input.dispatchEvent(new Event('change')); } });
-    input.addEventListener('change', () => { f.color = input.value; li.querySelector('.title').innerHTML = stepTitle(f); recompile(); updateShare(); });
+    input.addEventListener('change', () => { f.color = input.value; li.querySelector('.title').replaceChildren(...stepTitle(f)); recompile(); updateShare(); });
     requestAnimationFrame(fit);
     const space = $('expr-space').cloneNode(true);
     space.id = '';
@@ -465,8 +504,8 @@ function stepPage(step, i) {
     const param = params[name];
     const row = Object.assign(document.createElement('div'), { className: 'block knob-block' });
     const live = Object.assign(document.createElement('div'), { className: 'live' });
-    const current = liveValue(i, name, name in step.with ? step.with[name] : param.default);
-    const set = (v) => { step.with[name] = v; setLive(i, name, v); };
+    const current = liveValue(i, name, param.type, Object.hasOwn(step.with, name) ? step.with[name] : param.default);
+    const set = (v) => { step.with[name] = v; setLive(i, name, param.type, v); };
     if (param.label) live.append(Object.assign(document.createElement('span'), { className: 'hint', textContent: param.label }));
     if (param.type === 'color') live.append(colorKnob(name, current, set));
     else if (!inlineName(name)) live.append(knob(name, current, param.min, param.max, sliderStep(param), set));
@@ -506,7 +545,7 @@ function stepPage(step, i) {
   store.subscribe((owner, name) => {                                  // an Inline Math input moved: the knob follows
     if (!name || !(name in params) || params[name].type === 'color') return;
     const v = numberOf(store.get(name));
-    if (v !== null) { step.with[name] = v; setLive(i, name, v); }
+    if (v !== null) { step.with[name] = v; setLive(i, name, 'number', v); }
   });
 
   const add = Object.assign(document.createElement('div'), { className: 'block-add' });
@@ -623,22 +662,22 @@ function act(kind, i) {
   rebuild();
 }
 
+/** A labeled input and its value beside it; `say` writes the value. */
+function knobRow(label, input, say, onInput) {
+  const shown = el('output', {}, say());
+  input.setAttribute('aria-label', label);
+  input.addEventListener('input', () => { shown.textContent = say(); onInput(); });
+  return el('div', { className: 'knob' }, el('label', {}, label), input, shown);
+}
+
 function knob(label, value, min, max, step, onInput) {
-  const div = document.createElement('div');
-  div.className = 'knob';
-  div.innerHTML = `<label>${esc(label)}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${esc(label)}"><output>${trim(value)}</output>`;
-  const input = div.querySelector('input');
-  input.addEventListener('input', () => { div.querySelector('output').textContent = trim(input.value); onInput(Number(input.value)); });
-  return div;
+  const input = el('input', { type: 'range', min, max, step, value });       // (in this order: the value is held to the range as it is set)
+  return knobRow(label, input, () => trim(input.value), () => onInput(Number(input.value)));
 }
 
 function colorKnob(label, value, onInput) {
-  const div = document.createElement('div');
-  div.className = 'knob';
-  div.innerHTML = `<label>${esc(label)}</label><input type="color" value="${toHex(value)}" aria-label="${esc(label)}"><output>${toHex(value)}</output>`;
-  const input = div.querySelector('input');
-  input.addEventListener('input', () => { div.querySelector('output').textContent = input.value; onInput(fromHex(input.value)); });
-  return div;
+  const input = el('input', { type: 'color', value: toHex(value) });
+  return knobRow(label, input, () => input.value, () => onInput(fromHex(input.value)));
 }
 
 // ---- sharing and saving ------------------------------------------------------
@@ -652,7 +691,9 @@ function shareable() {
 }
 
 function updateShare() {
+  changed();
   const def = chain.steps.length ? shareable() : null;
+  exporter.filterChanged();                        // the sizes it estimated were the old filter's
   $('copy-fallback').hidden = true;                // copied by hand, for a filter that has changed since
   // nothing to share without a step: the buttons say so (and their handlers check too)
   for (const id of ['copy-link', 'copy-json', 'quick-link']) {
@@ -664,12 +705,12 @@ function updateShare() {
   for (const a of document.querySelectorAll('.to-filters')) a.href = def ? MZ.filterToLink(def, PAGE_URL.filters) : PAGE_URL.filters;
   // the small apps take it as "your filter" (their own knobs and Strength around it)
   for (const a of document.querySelectorAll('.to-app')) { const page = new URL(`${a.dataset.app}/`, location.href).href.split('?')[0]; a.href = def ? MZ.filterToLink(def, page) : page; }
-  if (!def) { $('json').value = ''; history.replaceState(null, '', location.pathname + location.search); return; }
+  if (!def) { $('json').value = ''; history.replaceState(OWN, '', location.pathname + location.search); return; }
   $('json').value = MZ.filterToJSON(def);
-  history.replaceState(null, '', MZ.filterToLink(def, base()));
+  history.replaceState(OWN, '', MZ.filterToLink(def, base()));
 }
 let shareTimer = null;
-function updateShareSoon() { clearTimeout(shareTimer); shareTimer = setTimeout(updateShare, 150); }
+function updateShareSoon() { changed(); clearTimeout(shareTimer); shareTimer = setTimeout(updateShare, 150); }
 
 // a confirmation is a toast (shioh.js); the message line keeps what needs the user's hand
 const toast = (text) => (window.ssToast ? window.ssToast(text) : ($('share-msg').textContent = text, setTimeout(() => { $('share-msg').textContent = ''; }, 2500)));
@@ -699,7 +740,7 @@ function shareableOrSay() {
 }
 
 function loadChain(def) {
-  const f = MZ.normalizeFilter(def);
+  const f = settled(def);                                            // its settings of the kind each knob takes: a stranger wrote them
   chain = f.steps ? f : { format: MZ.FILTER_FORMAT, steps: [{ filter: f, with: {}, opacity: 1 }] };
   $('name').value = chain.name || '';
   $('author').value = chain.author || '';
@@ -712,7 +753,7 @@ function saveFilter(def, nameBox) {
   if (!def.name) { $('share-msg').textContent = 'Give it a name first'; nameBox.focus(); return; }
   const list = saved();
   const kept = JSON.parse(MZ.filterToJSON(def));
-  const at = list.findIndex((d) => d.name === kept.name && (d.author ?? '') === (kept.author ?? ''));
+  const at = list.findIndex((d) => d?.name === kept.name && (d.author ?? '') === (kept.author ?? ''));
   if (at >= 0) list[at] = kept; else list.push(kept);
   try { store(list); } catch (e) { $('share-msg').textContent = `Could not save: ${e.message}`; return; }
   renderSaved();
@@ -722,12 +763,8 @@ function saveFilter(def, nameBox) {
 
 /** One line: a filter's name and what it does, and its buttons. */
 function filterRow(def, extra, buttons) {
-  const li = document.createElement('li');
-  const what = Object.assign(document.createElement('span'), { className: 'what' });
-  what.innerHTML = `<b>${esc(def.name ?? 'unnamed')}</b>${extra ? `<span class="hint">${esc(extra)}</span>` : ''}`;
-  if (def.description) what.title = def.description;
-  li.append(what, ...buttons);
-  return li;
+  const what = el('span', { className: 'what', title: def.description ?? '' }, el('b', {}, def.name ?? 'unnamed'), ...(extra ? [el('span', { className: 'hint' }, extra)] : []));
+  return el('li', {}, what, ...buttons);
 }
 
 /** The filters saved in this browser: open one (in place of what is here), add it as a step, share it, or delete it. */
@@ -739,7 +776,19 @@ function renderSaved() {
     box.append(Object.assign(document.createElement('li'), { className: 'hint', textContent: WRITE ? 'Nothing saved yet. Name your filter (or one step) and press Save: it stays in this browser.' : 'Nothing saved yet: filters you save on the filters page show here.' }));
     return;
   }
-  list.forEach((def, index) => {
+  const remove = (index, name) => button('Delete', async () => {
+    if (!(await ask(`Delete "${name}" from this browser?`, { title: 'Delete a saved filter', ok: 'Delete' }))) return;
+    const now = saved();
+    now.splice(index, 1);
+    try { store(now); } catch (e) { $('share-msg').textContent = `Could not delete: ${e.message}`; return; }
+    renderSaved();
+  });
+  list.forEach((entry, index) => {
+    let def;
+    try { def = settled(entry); } catch (e) {                        // not a filter (an older version's, or edited by hand): the others still show
+      if (WRITE) box.append(filterRow({ name: typeof entry?.name === 'string' ? entry.name : 'unnamed' }, `can't be read: ${e.message}`, [remove(index, entry?.name ?? 'unnamed')]));
+      return;
+    }
     const steps = Array.isArray(def.steps) ? `${def.steps.length} step${def.steps.length > 1 ? 's' : ''}` : '';
     const extra = [def.author ? `by ${def.author}` : '', steps, def.description ?? ''].filter(Boolean).join(' · ');
     if (!WRITE) {                                                    // the editor: use one; changing it is the filters page's
@@ -759,13 +808,7 @@ function renderSaved() {
       }),
       button('Add', () => { try { addStep(def); } catch (e) { showError(e.message); } }),
       button('Copy link', () => copy(MZ.filterToLink(def, base()), `Link to "${def.name}" copied`)),
-      button('Delete', async () => {
-        if (!(await ask(`Delete "${def.name}" from this browser?`, { title: 'Delete a saved filter', ok: 'Delete' }))) return;
-        const now = saved();
-        now.splice(index, 1);
-        try { store(now); } catch (e) { $('share-msg').textContent = `Could not delete: ${e.message}`; return; }
-        renderSaved();
-      }),
+      remove(index, def.name),
     ]));
   });
 }
@@ -819,7 +862,7 @@ const button = (text, onClick) => Object.assign(document.createElement('button')
 $('add-expr').onclick = () => {
   if (!$('expr').value.trim()) return;
   const space = $('expr-space').value;
-  try { addStep(space === 'srgb' ? $('expr').value : { color: $('expr').value, space }); editing.add(chain.steps.at(-1)); renderSteps(); } catch (e) { showError(e.message); return; }
+  try { addStep(space === 'srgb' ? $('expr').value : { color: $('expr').value, space }); editing.add(idOf(chain.steps.at(-1))); renderSteps(); } catch (e) { showError(e.message); return; }
   $('expr').value = '';
   $('steps').lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
@@ -859,7 +902,7 @@ const previewLimit = () => PREVIEW_SIZES[QUERY.get('preview')] ?? PREVIEW_SIZES[
 function fit(w, h) {
   const [maxW, maxH] = previewLimit();
   const scale = Math.min(1, maxW / w, maxH / h);
-  for (const id of ['source', 'out', 'outCpu']) { $(id).width = Math.round(w * scale); $(id).height = Math.round(h * scale); }
+  for (const id of ['source', 'out', 'outCpu']) { $(id).width = Math.max(1, Math.round(w * scale)); $(id).height = Math.max(1, Math.round(h * scale)); }   // (a very long, thin picture: still a pixel across)
   workspace?.layout();
   if (typeof selection !== 'undefined') { selection.reset($('source').width, $('source').height); bindSelection(); }
   if (typeof ai !== 'undefined') { ai.invalidate(); aiBoxes = []; }
@@ -890,26 +933,40 @@ function showPicture() {
   if (typeof trackFrameShown !== 'undefined') trackFrameShown();
 }
 
+// Choosing a picture (a photo of the list, a file, the test picture) takes a turn: one still loading when another is
+// chosen doesn't replace it when it arrives.
+const choosing = turns();
 let gifTimer = null;
 function stopMedia() {
   if (video) { video.pause(); video = null; }
   clearTimeout(gifTimer);
   gifTimer = null;
 }
-const stopVideo = stopMedia;
+
+/**
+ * Put a picture on screen, a new one or (undo) one that was there before: its element, clip or decoded GIF is in `next`, with
+ * the credit line, its place in the chooser (`photo`), what it takes up in memory (`bytes`) and a clip's object URL (`url`).
+ */
+function showMedia(next) {
+  stopMedia();                                   // (only now: a picture that can't be opened leaves the one there was)
+  media = next;
+  if (next.url) clips.add(next);
+  if (next.photo !== undefined) $('photo').value = next.photo;
+  $('file').value = '';                          // the same file can be chosen again
+  showCredit(next.credit ?? '');
+  fit(next.width, next.height);
+  if (next.kind === 'gif') gifStep();
+  else if (next.kind === 'video') playVideo(next.source);
+  else showPicture();
+  changed();
+  letGo();
+}
 
 /** An animated GIF plays frame by frame at its own delays; t is the frame index. */
-function playGif(gif, from = 0) {
-  stopMedia();
-  $('file').value = '';
-  const frame = document.createElement('canvas');
-  frame.width = gif.width;
-  frame.height = gif.height;
-  if (media?.gif !== gif) keepUrl();              // (the same GIF again: saving one, resuming it)
-  media = { kind: 'gif', source: frame, width: gif.width, height: gif.height, gif, index: from };
-  fit(gif.width, gif.height);
-  $('credit').textContent = `GIF: ${gif.frames.length} frames`;
-  gifStep();
+function playGif(gif) {
+  const frame = Object.assign(document.createElement('canvas'), { width: gif.width, height: gif.height });
+  showMedia({ kind: 'gif', source: frame, width: gif.width, height: gif.height, gif, index: 0,
+    credit: `GIF: ${gif.frames.length} frames`, bytes: gif.frames.length * gif.width * gif.height * 4 });
 }
 /** Show the GIF's frame media.index; while playing (#play), the next one after its delay. */
 function gifStep() {
@@ -924,13 +981,8 @@ function gifStep() {
 }
 
 function testPicture() {
-  stopVideo();
-  keepUrl();
-  media = { kind: 'test', source: null, width: 320, height: 240 };
-  fit(320, 240);
-  showPicture();
-  $('photo').value = 'test';
-  $('credit').textContent = '';
+  choosing();
+  showMedia(TEST_PICTURE);
 }
 
 // Photos listed in photos/index.json (see demo/photos/README.md) go in the chooser; the first is
@@ -947,64 +999,75 @@ async function loadPhotos() {
   chooser.append(new Option('test picture', 'test'), ...photos.map((p, i) => new Option((p.title || p.file) + (/\.(mp4|webm|mov)$/i.test(p.file) ? ' (video)' : ''), String(i))));
   chooser.onchange = () => (chooser.value === 'test' ? testPicture() : showPhoto(Number(chooser.value)));
   const wanted = QUERY.get('picture') ?? handoff?.picture;
-  if (wanted !== 'test') await showPhoto(Math.min(photos.length - 1, Math.max(0, Number(wanted) || 0)));
+  if (wanted === 'test') return;
+  const index = Math.min(photos.length - 1, Math.max(0, Number(wanted) || 0)), opened = media;
+  await showPhoto(index);
+  // The page's own doing, so not a step to undo: what was done while it loaded is as if it had been there from the start.
+  if (media !== opened && media.photo === String(index)) {
+    settle(['media', 'selection', 'track', 'out']);
+    if (sameState(past.present, take())) { recorder.forget(); showHistory(); }       // (nor does Undo light up for it)
+  }
 }
 
-// The object URL of the picture or video on screen (a file, or a listed video held in memory): revoked once
-// another picture has taken its place (a video's must live while it plays, and tracking reads it again).
-let mediaUrl = null;
-function keepUrl(url = null) {
-  if (mediaUrl && mediaUrl !== url) URL.revokeObjectURL(mediaUrl);
-  mediaUrl = url;
+// Clips that have an object URL (a file, or a listed video held in memory). A video reads its URL while it plays, and
+// tracking reads it again: it is let go once the clip is neither on screen nor in a state undo or redo can go to.
+const clips = new Set();
+function letGo() {
+  for (const clip of clips) {
+    if (clip === media || past?.some((state) => state.media === clip)) continue;
+    URL.revokeObjectURL(clip.url);
+    clips.delete(clip);
+  }
+}
+
+/** Load a video from this address and show it, if it is still wanted by then (`mine`: choosing()). */
+async function openVideo(url, mine, about = {}) {
+  const v = Object.assign(document.createElement('video'), { src: url, muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous' });
+  await new Promise((resolve, reject) => { v.onloadedmetadata = resolve; v.onerror = () => reject(new Error(`Could not play ${url}`)); });
+  if (mine()) showMedia({ kind: 'video', source: v, width: v.videoWidth, height: v.videoHeight, url, ...about });
 }
 
 /** A video plays muted and looped (unless paused with #play-toggle); t counts its frames. */
-async function playVideo(url) {
-  const v = Object.assign(document.createElement('video'), { src: url, muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous' });
-  await new Promise((resolve, reject) => { v.onloadedmetadata = resolve; v.onerror = () => reject(new Error(`Could not play ${url}`)); });
-  stopVideo();                                   // (only now: a video that can't be played leaves the picture there was)
+let playing = 0;                                 // (a clip shown again by undo starts a new count: the old one's last callback is still waiting)
+async function playVideo(v) {
+  const turn = ++playing;
   video = v;
-  media = { kind: 'video', source: v, width: v.videoWidth, height: v.videoHeight };
-  fit(v.videoWidth, v.videoHeight);
   currentT = 0;
   const onFrame = () => {                        // t counts the video's frames
-    if (video !== v) return;
+    if (video !== v || turn !== playing) return;
     showPicture();
     syncT(currentT + 1);
     if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(onFrame); else requestAnimationFrame(onFrame);
   };
-  await v.play();
-  if (!$('play').checked) v.pause();             // paused: its first frame stays on screen
+  if ($('play').checked || v.readyState < 2) {
+    try { await v.play(); } catch (e) { if (video === v && e.name !== 'AbortError') showError(`Could not play this video: ${e.message}`); }
+  }
+  if (!$('play').checked) v.pause();             // paused: the frame it is on stays on screen
   onFrame();
 }
 
 async function showPhoto(index) {
   const photo = photos[index];
+  const mine = choosing();
   if (/\.(mp4|webm|mov)$/i.test(photo.file)) {
     // Held in memory (they are small): then seeking works whatever the server — tracking and pausing on a frame need it.
+    let url = null;
     try {
       const response = await fetch(`photos/${photo.file}`);
       if (!response.ok) throw new Error(`Could not load photos/${photo.file}`);
-      const url = URL.createObjectURL(await response.blob());
-      try { await playVideo(url); } catch (e) { URL.revokeObjectURL(url); throw e; }
-      keepUrl(url);
-    } catch (e) { showError(e.message); return; }
-    $('file').value = '';
-    $('photo').value = String(index);
-    showCredit(photo.credit || '');
+      const blob = await response.blob();
+      url = URL.createObjectURL(blob);
+      await openVideo(url, mine, { photo: String(index), credit: photo.credit, bytes: blob.size });
+    } catch (e) { if (mine()) showError(e.message); }
+    if (url && media.url !== url) URL.revokeObjectURL(url);          // not shown after all
     return;
   }
   const img = new Image();
   img.src = `photos/${photo.file}`;
-  try { await img.decode(); } catch { showError(`Could not load photos/${photo.file}`); return; }
-  stopVideo();
-  keepUrl();
-  $('file').value = '';
-  media = { kind: 'image', source: img, width: img.naturalWidth, height: img.naturalHeight };
-  fit(img.naturalWidth, img.naturalHeight);
-  showPicture();
-  $('photo').value = String(index);
-  showCredit(photo.credit || '');
+  try { await img.decode(); } catch { if (mine()) showError(`Could not load photos/${photo.file}`); return; }
+  if (!mine()) return;
+  showMedia({ kind: 'image', source: img, width: img.naturalWidth, height: img.naturalHeight, photo: String(index), credit: photo.credit,
+    bytes: img.naturalWidth * img.naturalHeight / 4 });              // (a JPEG is about 2 bits a pixel, and the browser keeps that, not the pixels)
 }
 
 /** A credit line with [text](https://…) links — Unsplash and Pexels ask for them — rendered safely. */
@@ -1022,27 +1085,26 @@ $('test-picture').onclick = testPicture;
 $('file').onchange = async () => {
   const file = $('file').files[0];
   if (!file) return;
+  const mine = choosing();
   if (file.type === 'image/gif' || /\.gif$/i.test(file.name)) {
-    try { playGif(decodeGif(await file.arrayBuffer())); } catch (e) { showError(`Could not read the GIF: ${e.message}`); }
+    const bytes = await file.arrayBuffer();
+    if (!mine()) return;
+    try { playGif(decodeGif(bytes)); } catch (e) { showError(`Could not read the GIF: ${e.message}`); }
     return;
   }
   // what was on screen stays until the new file has loaded; a file that can't be read says so
   const url = URL.createObjectURL(file);
-  const failed = (what) => { URL.revokeObjectURL(url); $('file').value = ''; showError(`Could not open "${file.name}": ${what}`); };
+  const failed = (what) => { if (!mine()) return; $('file').value = ''; showError(`Could not open "${file.name}": ${what}`); };
   if (file.type.startsWith('video/')) {
-    try { await playVideo(url); } catch { failed('this browser cannot play it (try an MP4 or WebM)'); return; }
-    keepUrl(url);
-  } else {
-    const img = new Image();
-    img.src = url;
-    try { await img.decode(); } catch { failed('it is not a picture this browser can read'); return; }
-    stopVideo();
-    keepUrl(url);
-    media = { kind: 'image', source: img, width: img.naturalWidth, height: img.naturalHeight };
-    fit(img.naturalWidth, img.naturalHeight);
-    showPicture();
-    $('credit').textContent = '';
+    try { await openVideo(url, mine); } catch { failed('this browser cannot play it (try an MP4 or WebM)'); }
+    if (media.url !== url) URL.revokeObjectURL(url);                 // not shown after all
+    return;
   }
+  const img = new Image();
+  img.src = url;
+  try { await img.decode(); } catch { failed('it is not a picture this browser can read'); return; }
+  finally { URL.revokeObjectURL(url); }                              // decoded: the picture no longer needs its address
+  if (mine()) showMedia({ kind: 'image', source: img, width: img.naturalWidth, height: img.naturalHeight, bytes: file.size });
 };
 
 /** The play / pause buttons (under the pictures, and the tracking panel's) say what pressing them does. */
@@ -1109,7 +1171,7 @@ async function renderFrame(width, height) {
     runner.setImage($('source'));
     if (selectionActive()) runner.setImage('selection', currentSelectionCanvas($('source').width, $('source').height));
     await bindGraphics(undefined, undefined, false);
-    draw();
+    paint();                                                     // (the preview again: nothing has changed)
   }
   return out;
 }
@@ -1406,16 +1468,28 @@ function renderExamples() {
     list.append(b);
   }
 }
+const showing = turns();                                         // (an example waits for its photo: another pressed meanwhile is the one that opens)
+let explained = null;                                            // the example whose explanation is on the page
 async function showExample(example) {
+  const mine = showing();
   for (const b of $('example-list').children) b.classList.toggle('on', b.dataset.id === example.id);
   const index = photos.findIndex((p) => p.file === example.picture);
   if (example.picture === 'test' || !photos.length) testPicture();
   else await showPhoto(Math.max(0, index));
+  if (!mine()) return;
   loadChain(resolveExample(example, BUILTIN));
   currentT = 0;
+  explainExample(example);
+  await bindGraphics();
+}
+/** An example's explanation, under the list; null: none. */
+function explainExample(example) {
+  explained = example;
+  for (const b of $('example-list').children) b.classList.toggle('on', b.dataset.id === example?.id);
   const box = $('example-how');
-  box.hidden = false;
+  box.hidden = !example;
   box.textContent = '';
+  if (!example) return;
   box.append(Object.assign(document.createElement('h3'), { textContent: example.title }));
   const tags = document.createElement('div');
   for (const s of example.shows) tags.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: s }));
@@ -1426,13 +1500,12 @@ async function showExample(example) {
   box.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: WRITE
     ? 'The math is in the steps above — change any of it and the picture follows. "How to write a filter" lists everything you can use.'
     : 'The steps above show its knobs; "Edit this filter" opens its math on the filters page, to change any of it.' }));
-  await bindGraphics();
 }
 
 // ---- brushes: strokes painted on the picture ----------------------------------
 // where selecting is: a tab of the editor (the filters page has none)
 const SELECT_WHERE = WRITE ? 'in the editor, its Select & draw tab' : 'the Select & draw tab';
-let brushTarget = null;                  // { i, name, base, step } of the brush that paints when the picture is dragged
+let brushTarget = null;                  // { i, name, base, id } of the brush that paints when the picture is dragged (id: its step's, idOf)
 let liveStroke = null;                   // the stroke being drawn: { key, points, t0 }
 let selectionVersion = 0;
 const maskCache = { key: '', mask: null };
@@ -1440,8 +1513,8 @@ const maskCache = { key: '', mask: null };
 /** After steps move, go or are replaced: the drawing brush follows its step, or stops (and the picture stops painting). */
 function retargetBrush() {
   if (!brushTarget) return;
-  const i = brushTarget.step ? chain.steps.indexOf(brushTarget.step) : -1;
-  if (i >= 0 && MZ.filterGraphics(brushTarget.step.filter)[brushTarget.name]?.type === 'strokes') brushTarget.i = i;
+  const i = chain.steps.findIndex((step) => idOf(step) === brushTarget.id);
+  if (i >= 0 && MZ.filterGraphics(chain.steps[i].filter)[brushTarget.name]?.type === 'strokes') brushTarget.i = i;
   else { brushTarget = null; liveStroke = null; }
   $('input').classList.toggle('painting', Boolean(brushTarget));
 }
@@ -1529,10 +1602,13 @@ function brushControls(i, name, base, g, set, box) {
   const drawing = brushTarget && brushTarget.i === i && brushTarget.name === name;
 
   const actions = row();
-  const drawButton = button(drawing ? 'drawing — click to stop' : 'draw', () => { brushTarget = drawing ? null : { i, name, base, step }; $('input').classList.toggle('painting', Boolean(brushTarget)); renderSteps(); draw(); });
+  const drawButton = button(drawing ? 'drawing — click to stop' : 'draw', () => { brushTarget = drawing ? null : { i, name, base, id: idOf(step) }; $('input').classList.toggle('painting', Boolean(brushTarget)); renderSteps(); draw(); });
   if (drawing) drawButton.classList.add('brush-on');
-  actions.append(drawButton,
-    button('undo stroke', () => { set({ strokes: graphicNow(i, name, base).strokes.slice(0, -1) }); renderSteps(); }),   // the strokes as they are now, not as this panel was drawn
+  // (the page's Undo takes back whatever came last; this one is about this brush's strokes, whatever has been done since)
+  const last = button('remove last stroke', () => { set({ strokes: graphicNow(i, name, base).strokes.slice(0, -1) }); renderSteps(); });   // the strokes as they are now, not as this panel was drawn
+  last.title = 'take off the last stroke of this brush, whatever you have changed since (Undo puts it back)';
+  last.disabled = !g.strokes.length;
+  actions.append(drawButton, last,
     button('clear', () => { set({ strokes: [] }); renderSteps(); }),
     button('outline the selection', () => { outlineSelection(graphicNow(i, name, base), set); renderSteps(); }),
     button('replay', () => { brushTarget = null; $('input').classList.remove('painting'); currentT = 0; setPlaying(true); renderSteps(); }),
@@ -1660,7 +1736,7 @@ function outlineSelection(g, set) {
 $('add-brush').onclick = () => {
   const n = newName('brush');
   addStep({ graphics: { [n]: { type: 'strokes', brush: 'round', size: 0.025 } }, params: { ink: [0.95, 0.2, 0.25] }, color: `mix(rgb, ink, alpha(${n}))` });
-  brushTarget = { i: chain.steps.length - 1, name: n, base: MZ.normalizeGraphic(n, { type: 'strokes', brush: 'round', size: 0.025 }), step: chain.steps.at(-1) };
+  brushTarget = { i: chain.steps.length - 1, name: n, base: MZ.normalizeGraphic(n, { type: 'strokes', brush: 'round', size: 0.025 }), id: idOf(chain.steps.at(-1)) };
   $('input').classList.add('painting');
   renderSteps();
 };
@@ -1844,6 +1920,7 @@ $('track-key').onclick = async () => {
   await track.tracker.setKeyframe(currentFrame(), loop);
   selection.clear();
   trackFrameShown();
+  changed();
   $('track-msg').textContent = `Frame ${currentFrame() + 1} is a keyframe. Press "track" to follow the object from here.`;
 };
 $('track-run').onclick = async () => {
@@ -1861,9 +1938,10 @@ $('track-run').onclick = async () => {
   tracking = false;
   $('track-stop').hidden = true;
   trackFrameShown();
+  changed();
 };
 $('track-stop').onclick = () => { stopTracking = true; };
-$('track-clear').onclick = () => { resetTrack(); bindSelection(); };
+$('track-clear').onclick = () => { resetTrack(); bindSelection(); changed(); };
 $('track-follow').onchange = () => { bindSelection(); drawTrackOverlay(); };
 $('track-timeline').onclick = (e) => {
   if (!track) return;
@@ -1906,13 +1984,13 @@ $('track-ai').onclick = async () => {
 };
 new ResizeObserver(() => drawTimeline()).observe($('track-timeline'));
 
-const exporter = setupExport({ $, renderFrame, media: () => media, download, outputCanvas: outCanvas, noDownload: () => Boolean(window.mzDemoNoDownload), canCrop: () => $('export').open });
+const exporter = setupExport({ $, renderFrame, media: () => media, drawn: () => drawn, download, outputCanvas: outCanvas, noDownload: () => Boolean(window.mzDemoNoDownload), canCrop: () => $('export').open, onChange: changed });
 
 // ---- selecting an object: `selected` in the math ---------------------------
 const NO_SELECTION = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
 NO_SELECTION.getContext('2d').fillStyle = '#fff';
 NO_SELECTION.getContext('2d').fillRect(0, 0, 1, 1);
-const selection = setupSelection({ $, source: () => $('source'), overlay: $('overlay'), surface: $('select-surface'), onChange: () => { bindSelection(); showSwatches(); } });
+const selection = setupSelection({ $, source: () => $('source'), overlay: $('overlay'), surface: $('select-surface'), onChange: () => { bindSelection(); showSwatches(); changed(); }, onPoint: changed });
 function showSwatches() {                                      // the wand's colors; click one to drop it
   const box = $('select-colors');
   box.textContent = '';
@@ -1982,10 +2060,14 @@ async function aiClick(x, y, negative) {
   aiPrompt.points.push([x, y]);
   aiPrompt.labels.push(negative ? 0 : 1);
   $('select-msg').textContent = 'Thinking…';
+  const asked = aiPrompt;
   try {
     const t0 = performance.now();
-    selection.setPreview(await ai.mask({ points: aiPrompt.points, labels: aiPrompt.labels, box: aiPrompt.box }));
+    const mask = await ai.mask({ points: aiPrompt.points, labels: aiPrompt.labels, box: aiPrompt.box });
+    if (aiPrompt !== asked) return;                                // kept, dropped or undone meanwhile
+    selection.setPreview(mask);
     aiClickMs = performance.now() - t0;
+    changed();
     $('select-msg').textContent = aiHint();
   } catch (e) {
     $('select-msg').textContent = e.message;
@@ -2147,13 +2229,21 @@ for (const panel of document.querySelectorAll('details[data-remember]')) {
 // Cropping is part of the download options: a drag on the result crops only while they are open.
 $('export').addEventListener('toggle', () => document.body.classList.toggle('cropping', $('export').open));
 // The stage and the tabs (workspace.js). The panels that draw on the original bring it back when only the result is shown;
-// a sharper or faster preview is the picture fitted again (which starts the selection over).
+// a sharper or faster preview is the picture fitted again, with the same selection. How the page shows things is not a step of undo.
 workspace = setupWorkspace({
   $,
   sharp: Boolean(gl) && QUERY.get('engine') !== 'cpu',
   tabs: !WRITE,
   toolActive: () => selection.state.mode !== 'off',
-  onPreviewSize() { fit(media.width, media.height); recompile(); showPicture(); },
+  onPreviewSize() {
+    recorder.flush();
+    const { selection: kept } = take();
+    fit(media.width, media.height);
+    restoreSelection(kept);
+    recompile();
+    showPicture();
+    settle();
+  },
 });
 // something added to the picture is a step: show it, where its words and colors are
 for (const id of ['add-text', 'add-rect', 'add-oval', 'add-brush']) $(id).addEventListener('click', () => { workspace.showTab('filter'); workspace.showOriginal(); $('steps').lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
@@ -2191,11 +2281,176 @@ for (const id of ['select-panel', 'text-section', 'track-section']) $(id).addEve
 $('quick-download').onclick = () => exporter.save();
 $('quick-link').onclick = () => { const def = shareableOrSay(); if (def) copy(MZ.filterToLink(def, base()), 'Link copied — it carries the filter, not the picture.'); };
 $('start-over').onclick = async () => {
-  if (chain.steps.length && !(await ask('Remove every step? (Save first to keep this filter.)', { title: 'Clear the filter', ok: 'Clear' }))) return;
+  if (chain.steps.length && !(await ask('Remove every step? (Undo brings them back; Save keeps the filter for another day.)', { title: 'Clear the filter', ok: 'Clear' }))) return;
   chain.steps = [];
   rebuild();
 };
 $('play-toggle').onclick = () => setPlaying(!$('play').checked);
+
+// ---- undo and redo -------------------------------------------------------------
+// history.js keeps the states; here is what a state of this page is, when it has changed, and how to go back to one.
+// In it: the filter (its steps, every knob, words, strokes), its name, the pictures it uses, the photo, the selection and
+// what follows it through a clip, the crop and the download options. Not in it: how the page shows things (tabs, the view,
+// the preview's size, folded steps, the tool in hand, play and t) and what is kept in the browser (saved filters).
+const HISTORY_BYTES = 128 * 2 ** 20;                                 // of photos, GIFs and masks that only undo still needs; past it, the oldest steps go
+const PARTS = ['steps', 'filter', 'pictures', 'media', 'selection', 'track', 'out'];
+const sameState = (a, b) => PARTS.every((part) => a[part] === b[part]);
+const nameOf = (f) => f.name || drawnBy(f) || (typeof f.color === 'string' && f.color.length <= 24 ? f.color : 'a step');
+
+/** The page now. A part that is as it was in the state `before` is that state's own, so === tells whether it changed. */
+function take(before = past?.present) {
+  const ids = chain.steps.map(idOf);
+  const was = new Map(before?.ids.map((id, i) => [id, before.steps[i]]));
+  const steps = chain.steps.map((step, i) => keep(step, was.get(ids[i])));
+  const pictures = Object.fromEntries(Object.keys(compiled?.images ?? {}).map((name) => { const { kind, file } = slotFor(name); return [name, { kind, file }]; }));
+  return {
+    steps: before?.steps.length === steps.length && steps.every((step, i) => step === before.steps[i]) ? before.steps : steps,
+    ids,
+    filter: keep({ about: { ...chain, steps: null }, name: $('name').value, author: $('author').value }, before?.filter),
+    pictures: keep(pictures, before?.pictures),
+    media,
+    selection: keep({ ...selection.snapshot(), asked: aiPrompt }, before?.selection),
+    track: track && before?.track?.of === track && before.track.version === track.tracker.version ? before.track : track && { of: track, ...track.tracker.snapshot() },
+    out: keep(exporter.snapshot(), before?.out),
+    page: { example: explained, note: $('fork-note').hidden ? '' : $('fork-note').textContent },       // what goes with it on the page: never a step of its own
+  };
+}
+/** The big things a state holds on to, and their bytes. */
+function weigh({ media: shown, pictures, selection: { wand, extra, preview }, track: clip }) {
+  return [[shown, shown.bytes ?? 0], ...Object.values(pictures).filter(({ file }) => file).map(({ file }) => [file, file.bytes]),
+    ...[wand, extra, preview].filter(Boolean).map((mask) => [mask, mask.length]),
+    ...(clip ? [[clip.of, 48 * 2 * clip.of.w * clip.of.h]] : [])];                  // (the frames the tracker remembers)
+}
+
+/**
+ * The page shows the present state a little otherwise than it was recorded, without anyone having changed it: a selection
+ * fitted to another preview size, the first photo in place of the test picture. Not a step, then: every state that has the
+ * same part has it that way from now on.
+ */
+function settle(parts = PARTS) {
+  const was = past.present, now = take();
+  const other = parts.filter((part) => now[part] !== was[part]);
+  past.replaceAll((state) => ({ ...state, ...Object.fromEntries(other.filter((part) => state[part] === was[part]).map((part) => [part, now[part]])) }));
+}
+
+/** Something on the page changed, or is changing: every edit comes through here. */
+function changed() {
+  if (!past) return;                                                 // the page is opening
+  recorder.changed();
+  if ($('undo').disabled && !sameState(past.present, take())) $('undo').disabled = false;
+}
+// One gesture is one step: a slider dragged from here to there, a stroke, what is typed in a box until it is left.
+let pressed = false;                                                 // a mouse button, a pen or a finger is down
+let typedIn = null;                                                  // the box being typed in (or the color being picked)
+const recorder = createRecorder({
+  commit() { past.record(take()); letGo(); showHistory(); },
+  busy: () => pressed || (typedIn !== null && typedIn === document.activeElement),
+});
+{
+  const on = (types, listener) => { for (const type of types) addEventListener(type, listener, true); };      // before the page's own listeners
+  on(['pointerdown'], () => { recorder.flush(); pressed = true; });
+  on(['pointerup', 'pointercancel', 'drop', 'dragend'], () => { pressed = false; recorder.finished(); });
+  on(['pointermove'], (e) => { if (!e.buttons) pressed = false; });  // let go over a menu, or outside the window
+  on(['click'], () => recorder.finished());
+  on(['input'], (e) => { if (takesText(e.target) || e.target.type === 'color') typedIn = e.target; });
+  on(['change'], (e) => { typedIn = null; if (!/^(range|number)$/.test(e.target.type)) recorder.finished(); });     // (arrow keys: one step for a run of them)
+  on(['keydown'], (e) => { if (e.key === 'Enter') recorder.finished(); });
+}
+
+/** Undo (back) or redo: the page as it was, or as it was again. */
+function travel(back) {
+  if (!past || pressed) return;                                      // not in the middle of a drag
+  if (tracking) { stopTracking = true; return; }                     // what is running stops first
+  if (!recorder.flush()) settle();
+  const from = past.present, to = back ? past.undo() : past.redo();
+  if (!to) return;
+  const { what, tab } = back ? whatChanged(to, from, nameOf) : whatChanged(from, to, nameOf);
+  if (tab && !WRITE && workspace.tab !== tab) workspace.showTab(tab, false);         // where it can be seen
+  show(from, to);
+  settle();
+  recorder.forget();                                                 // (putting it all back looked like changes)
+  $('history-said').textContent = `${back ? 'Undone' : 'Redone'}: ${what}`;
+  showHistory();
+}
+
+function show(from, to) {
+  const other = (...parts) => parts.some((part) => from[part] !== to[part]);
+  choosing();                                                        // a photo (or an example) still loading doesn't arrive after this
+  showing();
+  if (other('media')) showMedia(to.media);
+  if (other('steps', 'filter', 'pictures')) {
+    for (const [name, { kind, file }] of Object.entries(to.pictures)) { const slot = slotFor(name); if (slot.kind !== kind || slot.file !== file) setSlot(slot, kind, file); }
+    chain = { ...keep(to.filter.about), steps: keep(to.steps) };       // copies: the page writes in them
+    chain.steps.forEach((step, i) => stepIds.set(step, to.ids[i]));
+    $('name').value = to.filter.name;
+    $('author').value = to.filter.author;
+    liveStroke = null;
+    keepingFocus(rebuild);
+    clearTimeout(shareTimer);
+  }
+  if (other('media', 'track')) restoreTrack(to.track);
+  if (other('media', 'track', 'selection')) restoreSelection(to.selection);
+  if (other('media', 'out')) exporter.restore(to.out);
+  if (explained !== to.page.example) explainExample(to.page.example);
+  if (from.page.note !== to.page.note) { $('fork-note').textContent = to.page.note; $('fork-note').hidden = !to.page.note; }
+}
+
+/** The steps drawn anew, with the keyboard still on the knob (or the button) it was on. */
+function keepingFocus(redraw) {
+  const CONTROLS = 'button, input, select, textarea, a[href]';
+  const here = document.activeElement, li = here?.closest('#steps > li');
+  const id = li && Number(li.dataset.id), k = li && [...li.querySelectorAll(CONTROLS)].indexOf(here);
+  redraw();
+  if (li) $('steps').querySelector(`:scope > li[data-id="${id}"]`)?.querySelectorAll(CONTROLS)[k]?.focus({ preventScroll: true });
+}
+
+function restoreSelection(kept) {
+  // what the AI proposed goes with the AI tool, and with the pixels it was asked about
+  const proposed = selection.state.mode === 'ai' && kept.w === $('source').width && kept.h === $('source').height;
+  aiPrompt = proposed ? keep(kept.asked) : { points: [], labels: [], box: null };
+  selection.restore(proposed ? kept : { ...kept, preview: null });
+  $('select-feather').value = kept.feather;
+  $('select-invert').checked = kept.invert;
+  $('select-tol').value = kept.tolerance;
+  $('select-contiguous').checked = kept.contiguous;
+}
+
+function restoreTrack(kept) {
+  track = kept && kept.of.w === $('source').width && kept.of.h === $('source').height ? kept.of : null;       // (a preview of another size starts tracking over)
+  if (track) track.tracker.restore(kept);
+  $('track-msg').textContent = '';
+  describeFrame();
+  drawTimeline();
+  drawTrackOverlay();
+}
+
+/** The buttons: off when there is nothing to go to, and saying what they would do. */
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+function showHistory() {
+  const undo = $('undo'), redo = $('redo');
+  const label = (button, word, change, keys) => {
+    button.setAttribute('aria-label', change ? `${word}: ${change.what}` : word);
+    button.title = `${button.getAttribute('aria-label')} (${keys})`;
+  };
+  label(undo, 'Undo', past.previous && whatChanged(past.previous, past.present, nameOf), MAC ? '⌘Z' : 'Ctrl+Z');
+  label(redo, 'Redo', past.next && whatChanged(past.present, past.next, nameOf), MAC ? '⇧⌘Z' : 'Ctrl+Y');
+  // the keyboard isn't left on a button that has just gone off
+  const [was, other] = document.activeElement === undo && !past.previous ? [undo, redo] : document.activeElement === redo && !past.next ? [redo, undo] : [];
+  undo.disabled = !past.previous;
+  redo.disabled = !past.next;
+  if (was) other.focus();
+}
+$('undo').onclick = () => travel(true);
+$('redo').onclick = () => travel(false);
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || !(e.metaKey || e.ctrlKey)) return;
+  const key = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : e.code.replace('Key', '').toLowerCase();      // (another alphabet: the key's place)
+  const redo = key === 'z' ? e.shiftKey : key === 'y' && e.ctrlKey && !e.shiftKey;
+  if (key !== 'z' && !redo) return;
+  if (takesText(e.target) || document.querySelector('dialog[open]')) return;                             // typing: the browser's own undo
+  e.preventDefault();
+  travel(!redo);
+});
 
 // ---- go --------------------------------------------------------------------
 renderLibrary();
@@ -2203,12 +2458,18 @@ renderSaved();
 testPicture();
 playLabel();
 // the editor opens on a filter to tune; the filters page on an empty one to write (or a saved one to open)
-const opening = () => (WRITE ? rebuild() : loadChain({ steps: [byName('Color circle')] }));
+const opening = () => {
+  if (!WRITE) { loadChain({ steps: [byName('Color circle')] }); return; }
+  chain = { format: MZ.FILTER_FORMAT, steps: [] };                    // (whatever a link that failed half-way left here is gone)
+  $('name').value = $('author').value = '';
+  $('fork-note').hidden = true;
+  rebuild();
+};
 try {
   if (location.hash.length > 1) {
     const shared = MZ.filterFromLink(location.hash);
     loadChain(shared);
-    if (!handoff) showForkNote(shared);
+    if (!handoff && !reopened) showForkNote(shared);
   } else opening();
 } catch (e) {
   opening();
@@ -2218,18 +2479,21 @@ if (WRITE) workspace.showTab('filter', false);                        // the fil
 renderHelp();
 renderExamples();
 for (const a of document.querySelectorAll('#help-link, .help-link')) a.onclick = (e) => { e.preventDefault(); showHelp('pixel'); };
+past = createHistory(take(), { same: sameState, weigh, budget: HISTORY_BYTES });
+showHistory();
 await loadPhotos();
 
 // For scripts driving the page (tests).
 window.mzDemo = {
   BUILTIN, loadChain, addStep, draw, slots, gl, exportPng, saveGif, explain, HELP, testPicture, moveStep, rebuild, exporter, selection,
   setGraphic, bindGraphics, showExample, workspace, EXAMPLES, updateStrokes, BRUSH_EFFECTS,
-  setBrushTarget(target) { brushTarget = target && { step: chain.steps[target.i], ...target }; $('input').classList.toggle('painting', Boolean(brushTarget)); },
+  setBrushTarget(target) { brushTarget = target && { id: idOf(chain.steps[target.i]), ...target }; $('input').classList.toggle('painting', Boolean(brushTarget)); },
   get track() { return track; }, pauseAt, currentFrame, ensureTrack,
   setT(value) { currentT = value; },
-  bindSelection,
+  bindSelection, take, undo: () => travel(true), redo: () => travel(false),
+  get past() { return past; },
   ai: { start: aiStart, click: aiClick, keep: aiKeep, key: aiKey, get boxes() { return aiBoxes; }, model: ai, models: AI_MODELS },
-  loadGif: (buffer) => playGif(decodeGif(buffer)),
+  loadGif: (buffer) => { choosing(); playGif(decodeGif(buffer)); },
   gifenc: { GIFEncoder, quantize, applyPalette },
   get media() { return media; },
   get chain() { return chain; }, get compiled() { return compiled; }, get runner() { return runner; }, setOpacity,

@@ -87,7 +87,7 @@ export function setupWorkspace({ $, toolActive = () => false, onPreviewSize = ()
         body.classList.toggle('stage-expanded', on);
         $('expand').setAttribute('aria-pressed', String(on));
         $('expand').textContent = on ? '✕ Close' : '⤢ Expand';
-        for (const el of document.querySelectorAll('.ss-sidebar, .qb-head, .controls, .qb-footer')) el.inert = on;
+        for (const el of document.querySelectorAll('.ss-sidebar, .qb-head, .controls, .ss-frame-foot')) el.inert = on;
         layout();
         if (!on) stage.scrollIntoView({ block: 'nearest' });
     }

@@ -323,12 +323,31 @@ export function refineMask(rgba, w, h, mask, stroke, inside, reach = 16) {
     return tidy;
 }
 
+/**
+ * A selection made on a w × h preview (setupSelection's snapshot()), on a W × H one of the same picture: its points, its
+ * outline and its masks, at the same places.
+ */
+export function fitSelection(s, W, H) {
+    if (s.w === W && s.h === H) return s;
+    const scale = (v, from, to) => (from > 1 ? Math.round(v * (to - 1) / (from - 1)) : 0);    // the last pixel goes to the last: an outline along the border stays on it
+    const x = (v) => scale(v, s.w, W), y = (v) => scale(v, s.h, H);
+    const point = ([px, py, ...kind]) => [x(px), y(py), ...kind];
+    const mask = (m) => m && Uint8Array.from({ length: W * H }, (_, i) => m[scale((i - i % W) / W, H, s.h) * s.w + scale(i % W, W, s.w)]);
+    return {
+        ...s, w: W, h: H,
+        points: s.points.map(point), seeds: s.seeds.map(point),
+        segments: s.segments.map((segment) => segment.map((p) => y((p - p % s.w) / s.w) * W + x(p % s.w))),
+        wand: mask(s.wand), extra: mask(s.extra), preview: mask(s.preview),
+    };
+}
+
 // ---- the editor's selection tool ------------------------------------------------
 
 /**
- * @param {object} o { $, source: () => HTMLCanvasElement (the picture at preview size), overlay: HTMLCanvasElement over it, onChange }
+ * @param {object} o { $, source: () => HTMLCanvasElement (the picture at preview size), overlay: HTMLCanvasElement over it, onChange, onPoint }
+ *   onChange: the selection is another one; onPoint: one more point of an outline that isn't closed yet
  */
-export function setupSelection({ $, source, overlay, surface = overlay, onChange }) {   // surface: takes the pointer, and may reach past the picture
+export function setupSelection({ $, source, overlay, surface = overlay, onChange, onPoint = () => {} }) {   // surface: takes the pointer, and may reach past the picture
     const state = { mode: 'off', points: [], segments: [], closed: false, live: null, wand: null, extra: null, preview: null, feather: 0, invert: false, tolerance: 0.15, seeds: [], colors: [], contiguous: true, cooling: true, refine: { inside: true, size: 0.04 } };
     let painting = null;             // the refine brush's stroke: { mask, canvas }
     let aiClick = null;              // (x, y, negative) → the AI tool, when its mode is on
@@ -351,6 +370,8 @@ export function setupSelection({ $, source, overlay, surface = overlay, onChange
     }
     const pixels = () => source().getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
     const refreshCost = () => { cost = costMap(pixels(), w, h); };
+    /** The cheapest path from this point to every pixel (the costs measured again if the picture has changed since). */
+    const pathsFrom = ([x, y]) => { if (!cost) refreshCost(); return shortestPaths(cost, w, h, index(x, y)); };
 
     /** Between two points put past the picture's edge, the outline runs along the border — the shorter way round. */
     function borderPath([ax, ay], [bx, by]) {
@@ -376,7 +397,7 @@ export function setupSelection({ $, source, overlay, surface = overlay, onChange
     function segmentFrom(i, j, from = null) {
         const a = state.points[i], b = state.points[j];
         if (onBorder(a) && onBorder(b)) return borderPath(a, b);
-        const t = from ?? shortestPaths(cost, w, h, index(a[0], a[1]));
+        const t = from ?? pathsFrom(a);
         return pathTo(t, index(b[0], b[1])) ?? Int32Array.of(index(b[0], b[1]));
     }
     const index = (x, y) => y * w + x;
@@ -388,10 +409,11 @@ export function setupSelection({ $, source, overlay, surface = overlay, onChange
         state.points.push(outside ? [sx, sy, 'edge'] : [sx, sy]);
         const n = state.points.length;
         if (n > 1) state.segments.push(segmentFrom(n - 2, n - 1, tree));
-        tree = shortestPaths(cost, w, h, index(sx, sy));
+        tree = pathsFrom([sx, sy]);
         state.live = null;
         cooled = null;
         draw();
+        onPoint();
     }
 
     /** The live wire up to its `i`th pixel has cooled: it becomes a segment and a point, as if clicked. */
@@ -399,7 +421,7 @@ export function setupSelection({ $, source, overlay, surface = overlay, onChange
         const p = state.live[i];
         state.segments.push(state.live.slice(0, i + 1));
         state.points.push([p % w, (p - p % w) / w, 'auto']);
-        tree = shortestPaths(cost, w, h, p);
+        tree = pathsFrom(state.points.at(-1));
         cooled = null;
     }
 
@@ -433,14 +455,14 @@ export function setupSelection({ $, source, overlay, surface = overlay, onChange
         else if (state.closed) state.segments[n - 1] = recompute(n - 1, 0);
         if (i < n - 1) state.segments[i] = recompute(i, i + 1);
         else if (state.closed) state.segments[n - 1] = recompute(n - 1, 0);
-        tree = shortestPaths(cost, w, h, index(...state.points[n - 1]));
+        tree = pathsFrom(state.points[n - 1]);
         cooled = null;
         changed();
     }
     function removeLast() {
         if (state.closed) { state.segments.pop(); state.closed = false; }
         else if (state.points.length) { state.points.pop(); state.segments.pop(); }
-        tree = state.points.length ? shortestPaths(cost, w, h, index(...state.points[state.points.length - 1])) : null;
+        tree = state.points.length ? pathsFrom(state.points.at(-1)) : null;
         state.live = null;
         cooled = null;
         changed();
@@ -462,10 +484,10 @@ export function setupSelection({ $, source, overlay, surface = overlay, onChange
         state.colors.splice(i, 1);
         refill();
     }
-    /** A mask from another tool (the AI) joins the selection. */
+    /** A mask from another tool (the AI) joins the selection. (A new mask, as everywhere here: undo keeps the old ones.) */
     function addRaster(mask) {
-        if (!state.extra) state.extra = mask.slice();
-        else for (let i = 0; i < mask.length; i++) if (mask[i]) state.extra[i] = 1;
+        const was = state.extra;
+        state.extra = was ? mask.map((v, i) => (v || was[i] ? 1 : 0)) : mask.slice();
         changed();
     }
     /** A mask being considered, shown but not yet part of the selection. */
@@ -476,6 +498,22 @@ export function setupSelection({ $, source, overlay, surface = overlay, onChange
         changed();
     }
     const hasSelection = () => state.closed || Boolean(state.wand) || Boolean(state.extra);
+
+    // what undo keeps: the selection and its settings — not the tool in hand, the wire that follows the pointer, or the refine brush
+    const KEPT = ['points', 'segments', 'closed', 'wand', 'extra', 'preview', 'feather', 'invert', 'tolerance', 'seeds', 'colors', 'contiguous'];
+    /** The selection now: the masks and outlines are the live ones (never written to again), the lists are for the caller to copy. */
+    const snapshot = () => ({ w, h, ...Object.fromEntries(KEPT.map((k) => [k, state[k]])) });
+    /** A snapshot's selection again, at the preview's size now. */
+    function restore(kept) {
+        const s = fitSelection(kept, w, h);
+        for (const k of KEPT) state[k] = Array.isArray(s[k]) ? s[k].map((v) => (Array.isArray(v) ? [...v] : v)) : s[k];
+        state.live = null;
+        cooled = null;
+        painting = null;
+        dragging = -1;
+        tree = state.points.length && !state.closed ? pathsFrom(state.points.at(-1)) : null;       // the wire goes on from the last point
+        changed();
+    }
 
     /** The mask at any size: white inside, black outside, feathered and inverted as asked. */
     /**
@@ -676,7 +714,7 @@ export function setupSelection({ $, source, overlay, surface = overlay, onChange
     }
 
     return {
-        state, reset, setMode, close, clear, removeLast, wandAt, hasSelection, maskCanvas, draw, addRaster, setPreview,
+        state, reset, snapshot, restore, setMode, close, clear, removeLast, wandAt, hasSelection, maskCanvas, draw, addRaster, setPreview,
         setAiHandlers(onClick, onKey, onDraw) { aiClick = onClick; aiKey = onKey; extraDraw = onDraw; },
         setFeather(px) { state.feather = px; changed(); },
         setInvert(on) { state.invert = on; changed(); },

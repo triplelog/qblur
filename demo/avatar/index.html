@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Profile picture — qblur</title>
+<title>Profile picture · qblur</title>
 <meta name="description" content="Make a profile picture from any photo: centered on you, in a style you like, with the background blurred or replaced. Free, in your browser — nothing is uploaded.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script type="importmap">
@@ -16,11 +16,9 @@
     "@mediapipe/tasks-vision": "/node_modules/@mediapipe/tasks-vision/vision_bundle.mjs"
 } }
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <script>document.documentElement.classList.add('ss-js')</script>
 <link rel="stylesheet" href="../shioh-style.css">
+<link rel="stylesheet" href="/node_modules/mathzetta-sites/src/shioh-frame.css">
 <link rel="stylesheet" href="../site-theme.css">
 <link rel="stylesheet" href="../apps.css">
 </head>
@@ -115,8 +113,8 @@
 </main>
 <script type="module" src="app.js"></script>
 <script type="module">
-import { mountShell } from '../shell.js';
-mountShell({ page: 'avatar', base: '../' });
+import { mountChrome } from '/node_modules/mathzetta-sites/src/chrome.js';
+mountChrome({ site: 'qblur', page: 'avatar', base: '../', bare: true });
 </script>
 <script src="../shioh.js" defer></script>
 </body>
