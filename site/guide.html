@@ -49,7 +49,7 @@
   <section class="ss-cell ss-p1 ss-navcell"><a class="ss-logo" href="./"><img src="./logo.png" alt="qblur" width="279" height="122"></a><button class="ss-btn ss-menu-btn" type="button" aria-controls="ss-site-nav" aria-expanded="false">Menu</button><nav class="ss-nav" id="ss-site-nav" aria-label="qblur pages"><a href="./">Home</a><a href="./editor.html" title="Apply and chain filters, tweak sliders, mask or draw on your photo, and export">Editor</a><a href="./filters.html" title="Write your own image filters with math, add sliders, and share them as a link">Filters</a><a href="./avatar/" title="Turn any photo into a styled profile picture with a blurred, replaced, or removed background">Profile picture</a><a href="./move/" title="Animate a photo with waves, ripples, zoom, or glitch effects and export as GIF or video">Make it move</a><a href="./text/" title="Style text as an image with gold, chrome, fire, photo fills, or custom math formulas">Fancy text</a><a href="./guide.html" aria-current="page" title="How to write custom filters">Guide</a><a href="./library.html" title="Add qblur filters to your own site with a single CDN script">On your site</a></nav></section>
   <footer class="ss-cell ss-p4 ss-frame-foot ss-desktop-only" role="contentinfo">
     <p><b>Made with <a href="https://mathzetta.com/">MathZetta</a></b> — every filter here is math it reads.</p>
-    <p class="ss-family"><a href="https://mathzetta.com/" title="Parse math in any notation and convert it to LaTeX, code, speech, and more.">MathZetta</a><a href="https://inlinemath.com/" title="Render math with plain HTML and CSS — every part clickable, styleable, and animatable.">Inline Math</a><a href="https://tabdn.com/" title="Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.">tabdn</a><a href="https://calculusvideos.com/" title="Any derivative, integral, limit or equation worked out step by step, as a narrated video.">Calculus Videos</a></p>
+    <p class="ss-family"><a href="https://mathzetta.com/" title="Parse math in any notation and convert it to LaTeX, code, speech, and more.">MathZetta</a><a href="https://inlinemath.com/" title="Render math with plain HTML and CSS — every part clickable, styleable, and animatable.">Inline Math</a><a href="https://tabdn.com/" title="Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.">tabdn</a><a href="https://calculusvideos.com/" title="Turn any derivative, integral, limit, or equation into a narrated, step-by-step video.">Calculus Videos</a></p>
     <p class="ss-family"><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a></p>
   </footer>
 </aside>
@@ -57,7 +57,7 @@
 <article class="ss-cell qb-doc">
 <p><a href="editor.html">← the editor</a></p>
 <h1 id="writing-image-filters">Writing image filters</h1>
-<p>A filter is a bit of math that runs on every pixel of a picture. It reads the pixel — its color <code>r</code> <code>g</code> <code>b</code>, its brightness <code>gray</code>, where it is (<code>x</code> <code>y</code>, or <code>px</code> <code>py</code> in pixels) — and works out the new color. Type one into the <em>Add a new filter</em> box on the filters page (<code>filters.html</code>, where filters are written; the editor puts them on your pictures) and press <em>Add</em>:</p>
+<p>A filter is a bit of math that runs on every pixel of a picture. It reads the pixel — its color <code>r</code> <code>g</code> <code>b</code>, its brightness <code>gray</code>, and its position (<code>x</code> <code>y</code>, or <code>px</code> <code>py</code> in pixels) — and computes the new color. Type one into the <em>Add a new filter</em> box on the filters page (<code>filters.html</code>, where filters are written; the editor puts them on your pictures) and press <em>Add</em>:</p>
 <div class="scroll" tabindex="0"><table>
 <tr><th>Write</th><th>You get</th></tr>
 <tr><td><code>1 - rgb</code></td><td>the negative: every channel turned upside down</td></tr>
@@ -88,7 +88,7 @@
 </table></div>
 <p>And everything GLSL has: <code>clamp(v, 0, 1)</code>, <code>mix(a, b, 0.5)</code>, <code>smoothstep(0, 1, x)</code>, <code>step(0.5, x)</code>, <code>fract(x)</code>, <code>length((x, y))</code>, <code>distance(…)</code>, <code>floor</code>, <code>abs</code>, <code>min</code>, <code>max</code>, <code>sin</code>, <code>cos</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>pow</code>, <code>atan2(y, x)</code>, <code>mod</code>.</p>
 <h2 id="results-numbers-colors-truefalse">Results: numbers, colors, true/false</h2>
-<p>The shader accepts whatever the expression works out to:</p>
+<p>The shader accepts whatever the expression evaluates to:</p>
 <ul><li>a <strong>number</strong> is gray (or, for a channel, that channel's value);</li><li>a <strong>tuple</strong> <code>(r, g, b)</code> or <code>(r, g, b, a)</code> is the color;</li><li>a <strong>comparison</strong> is 1 or 0 — <code>r &gt; 0.5</code> is a mask you can multiply by.</li></ul>
 <p>Give one expression for the whole color, or an object with any of <code>r</code>, <code>g</code>, <code>b</code>, <code>a</code>, <code>rgb</code>, <code>rgba</code>. Channels you don't mention keep their value. In a per-channel expression, <code>r g b a</code> are always the <em>original</em> pixel, so <code>{ r: 'g', g: 'r' }</code> swaps rather than copies.</p>
 <h2 id="conditionals">Conditionals</h2>
@@ -313,7 +313,7 @@ dilate(2) - erode(2)                          morphological gradient: outlines o
 </main>
 <footer class="ss-cell ss-p4 ss-frame-foot ss-phone-only" role="contentinfo">
     <p><b>Made with <a href="https://mathzetta.com/">MathZetta</a></b> — every filter here is math it reads.</p>
-    <p class="ss-family"><a href="https://mathzetta.com/" title="Parse math in any notation and convert it to LaTeX, code, speech, and more.">MathZetta</a><a href="https://inlinemath.com/" title="Render math with plain HTML and CSS — every part clickable, styleable, and animatable.">Inline Math</a><a href="https://tabdn.com/" title="Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.">tabdn</a><a href="https://calculusvideos.com/" title="Any derivative, integral, limit or equation worked out step by step, as a narrated video.">Calculus Videos</a></p>
+    <p class="ss-family"><a href="https://mathzetta.com/" title="Parse math in any notation and convert it to LaTeX, code, speech, and more.">MathZetta</a><a href="https://inlinemath.com/" title="Render math with plain HTML and CSS — every part clickable, styleable, and animatable.">Inline Math</a><a href="https://tabdn.com/" title="Fast, searchable data tables from any CSV — in the browser or as a single-file server, filtered with math.">tabdn</a><a href="https://calculusvideos.com/" title="Turn any derivative, integral, limit, or equation into a narrated, step-by-step video.">Calculus Videos</a></p>
     <p class="ss-family"><a href="./privacy.html">Privacy</a><a href="./terms.html">Terms</a></p>
   </footer>
 </div>

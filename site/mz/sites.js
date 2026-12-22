@@ -118,10 +118,10 @@ export const SITES = [
     {
         // Calculus Videos (calcvidnew: one page and its narration server; live since 2026-11-30)
         id: 'videos', name: 'Calculus Videos', url: SITE_URLS.videos, look: 'shioh',
-        tagline: 'Any derivative, integral, limit or equation worked out step by step, as a narrated video.',
+        tagline: 'Turn any derivative, integral, limit, or equation into a narrated, step-by-step video.',
         pages: [
-            { id: 'home', name: 'Calculus Videos', path: '', what: 'Type a derivative, an integral, a limit or an equation and watch it worked out step by step, narrated',
-                uses: 'Every video is made with MathZetta: MathZetta CAS works out the steps, Inline Math draws them, and mathzetta/speech ties each spoken word to the part of the math it describes.' },
+            { id: 'home', name: 'Calculus Videos', path: '', what: 'Enter a derivative, integral, limit, or equation and watch a narrated, step-by-step solution',
+                uses: 'Built on MathZetta: MathZetta CAS generates the steps, Inline Math renders them, and mathzetta/speech links each spoken word to the matching math.' },
         ],
     },
     {

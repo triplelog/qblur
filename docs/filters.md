@@ -1,8 +1,8 @@
 # Writing image filters
 
 A filter is a bit of math that runs on every pixel of a picture. It reads the pixel — its
-color `r` `g` `b`, its brightness `gray`, where it is (`x` `y`, or `px` `py` in pixels) — and works
-out the new color. Type one into the *Add a new filter* box on the filters page (`filters.html`, where filters
+color `r` `g` `b`, its brightness `gray`, and its position (`x` `y`, or `px` `py` in pixels) — and computes
+the new color. Type one into the *Add a new filter* box on the filters page (`filters.html`, where filters
 are written; the editor puts them on your pictures) and press *Add*:
 
 | Write | You get |
@@ -80,7 +80,7 @@ And everything GLSL has: `clamp(v, 0, 1)`, `mix(a, b, 0.5)`, `smoothstep(0, 1, x
 
 ## Results: numbers, colors, true/false
 
-The shader accepts whatever the expression works out to:
+The shader accepts whatever the expression evaluates to:
 
 - a **number** is gray (or, for a channel, that channel's value);
 - a **tuple** `(r, g, b)` or `(r, g, b, a)` is the color;

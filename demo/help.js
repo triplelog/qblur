@@ -148,8 +148,8 @@ export const HELP = [
         ],
     },
     {
-        id: 'params', title: 'Knobs, chains and sharing', guide: 'sharing-filters',
-        note: 'Paste a filter\'s JSON, a link or an expression under "The filter as JSON, and importing one", or share yours with Copy link — the link holds the whole filter. The editor\'s Download tab saves the result at any size, cropped, as PNG, JPEG or WebP; "auto" estimates each and picks the smallest sensible one.',
+        id: 'params', title: 'Sliders, chains, and sharing', guide: 'sharing-filters',
+        note: 'Paste a filter\'s JSON, a link, or an expression under "The filter as JSON, and importing one", or share yours with Copy link — the link holds the whole filter. The editor\'s Download tab saves the result at any size, cropped, as PNG, JPEG, or WebP; "auto" estimates each and picks the smallest sensible one.',
         rows: [
             ['"params": { "amount": 0.5 }', 'a slider; use amount in the math'],
             ['"params": { "tint": [1, 0.8, 0.6] }', 'a color picker'],
@@ -157,7 +157,7 @@ export const HELP = [
             ['"opacity": 0.5', 'how much of a step shows'],
         ],
         examples: [
-            { def: { name: 'My threshold', params: { cutoff: 0.5 }, color: 'if gray > cutoff then 1 else 0' }, show: '{ "name": "My threshold", "params": { "cutoff": 0.5 }, "color": "if gray > cutoff then 1 else 0" }', caption: 'a filter with a knob' },
+            { def: { name: 'My threshold', params: { cutoff: 0.5 }, color: 'if gray > cutoff then 1 else 0' }, show: '{ "name": "My threshold", "params": { "cutoff": 0.5 }, "color": "if gray > cutoff then 1 else 0" }', caption: 'a filter with a slider' },
         ],
     },
     {
@@ -188,16 +188,16 @@ export function explain(message) {
     const at = (id, hint) => ({ text, hint, id, guide: SECTION[id].guide });
     let m;
     if ((m = /'([^']+)' : undeclared identifier/.exec(text)) || (m = /unknown (?:name|function|picture) "([^"]+)"/.exec(text))) {
-        return at('pixel', `"${m[1]}" isn't a name the filter knows. The pixel's names are r g b a rgb gray x y px py w h t; a knob needs "params", another picture needs "images".`);
+        return at('pixel', `"${m[1]}" isn't a name this filter recognizes. Built-in pixel names are r g b a rgb gray x y px py w h t; declare custom controls in "params" and extra pictures in "images".`);
     }
     if (/mismatching ternary|ternary operator/i.test(text)) return at('if', 'Both sides of an if must be the same kind of thing: two numbers, or two colors like (1, 0, 0) and rgb.');
     if (/no matching overloaded function|wrong operand types|operand types|cannot convert|dimension mismatch/i.test(text)) {
-        return at('math', 'Something got the wrong kind of argument — a color where a number is needed, or the other way round: mix(color, color, number), gaussian(number).');
+        return at('math', 'Something got the wrong kind of argument — a color where a number is needed, or vice versa: mix(color, color, number), gaussian(number).');
     }
     if (/Failed to parse|missing an operand|Unmatched|Unexpected|Empty expression|Empty brackets|syntax error/i.test(text)) {
         return at('math', 'The math doesn\'t parse: check brackets and operators. Multiply by writing things next to each other (2 rgb) or with *.');
     }
-    if (/"with" sets|no parameter called|Parameter |"params"|should be a (?:number|color)/i.test(text)) return at('params', 'Knobs are declared in "params" and set with "with"; a chain can only set knobs its filters have.');
+    if (/"with" sets|no parameter called|Parameter |"params"|should be a (?:number|color)/i.test(text)) return at('params', 'Parameters are declared in "params" and set with "with"; a chain can only set parameters its filters define.');
     if (/Image |"images"|"place"|is both a parameter and an image|always available/i.test(text)) return at('pictures', 'Pictures are declared in "images"; each can be placed with place, zoom, x, y and angle.');
     if (/not allowed|refused|unsafe/i.test(text)) return at('math', 'That isn\'t something a filter can do — only the math listed here runs.');
     if (/context (?:was|is) lost/i.test(text)) return { text, hint: 'Waiting for the GPU. If it keeps happening, choose CPU under "runs on".' };

@@ -819,7 +819,7 @@ function showForkNote(def) {
   const whose = def.name ? `“${def.name}”${def.author ? ` by ${def.author}` : ''}` : 'This filter';
   box.textContent = WRITE
     ? `${whose} came from a link. It is yours to change: edit any step, then Save to keep your version in this browser, or Copy link to share it.`
-    : `${whose} came from a link. Tune its knobs, then Download the result or Copy link to share it; to change its math or save it, use "Edit this filter".`;
+    : `${whose} came from a link. Adjust its sliders, then Download the result or Copy link to share it; to change its math or save it, use "Edit this filter".`;
   box.hidden = false;
 }
 
